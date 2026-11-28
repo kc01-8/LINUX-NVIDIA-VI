@@ -187,11 +187,16 @@ monitor() {
         printf 'peak %s MiB, oom_kill %s\n' \
             "$(( $(cat "$cg/memory.peak" 2>/dev/null || echo 0) >> 20 ))" \
             "$(awk '/^oom_kill /{print $2}' "$cg/memory.events" 2>/dev/null)" > "$run/mem-peak.txt"
-        # What the cgroup's memory is: anonymous, file cache, shared, kernel (MiB).
-        [[ -s $run/mem-cg.csv ]] || echo "time current anon file shmem kernel" > "$run/mem-cg.csv"
+        # What the cgroup's memory is: anonymous, file cache, shared, kernel,
+        # and of the kernel's: page tables, slab, vmalloc (MiB). (The first
+        # six columns as before. A full card's allocations go to the PC's
+        # memory through the driver and count as the kernel's: 2-4 GB in
+        # some runs, from the moment the card had no room, runs 79-80.)
+        [[ -s $run/mem-cg.csv ]] || echo "time current anon file shmem kernel pagetables slab vmalloc" > "$run/mem-cg.csv"
         awk -v t="$(date -u +%T)" -v cur="$(cat "$cg/memory.current" 2>/dev/null || echo 0)" \
-            '$1 == "anon" || $1 == "file" || $1 == "shmem" || $1 == "kernel" {v[$1] = int($2 / 1048576)}
-             END {printf "%s %d %d %d %d %d\n", t, cur / 1048576, v["anon"], v["file"], v["shmem"], v["kernel"]}' \
+            '$1 ~ /^(anon|file|shmem|kernel|pagetables|slab|vmalloc)$/ {v[$1] = int($2 / 1048576)}
+             END {printf "%s %d %d %d %d %d %d %d %d\n", t, cur / 1048576, v["anon"], v["file"], v["shmem"], v["kernel"],
+                  v["pagetables"], v["slab"], v["vmalloc"]}' \
             "$cg/memory.stat" >> "$run/mem-cg.csv" 2>/dev/null || true
         [[ $watchdog == 1 ]] || continue
         if grep -q 'Xid' "$run/xid.log" 2>/dev/null; then
