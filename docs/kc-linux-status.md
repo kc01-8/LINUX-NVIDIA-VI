@@ -53,6 +53,15 @@ pressed once 18 s in. The runs before these, on hyphennn's tree, are in
 | 76 | the title's own FidelityFX upscaling at the performance scale (`VICTORY_FSR_PATH=1`, `VICTORY_DLSS_MODE=performance`) | the title stopped at the start: a division by zero in its code (0xc0000094), as `play.rs` notes for small scenes |
 | 77 | 1080p upscaled by the title to 1440p (`VICTORY_RENDER_1080P=1`) | 4.88 fps against 74's 4.94, 14.1 GB: the resolution changes nothing, as the card is not what holds frames back |
 | 78 | meant as the Series S start, but `--console series-s` went to the title's arguments (after kc-run's `--`) | not a Series S run; kc-run's usage line corrected |
+| 79 | trustno1's mouse and keyboard commits and foxhound 0.2.0-pre.5 brought over (the rest of both was here already) | 4.12 fps, 15.9 GB at most: pre.5 makes the textures the card has no room for in the PC's memory (28,000 textures, 3.3 GB by 4 minutes) |
+| 80 | those textures off (`VICTORY_TEXTURES_IN_PC=0`) | 4.19 fps, 15.2 GB: 3.4 GB of the driver's allocations in the PC's memory, counted as the kernel's, from the moment the card had no room (65 s in). Some runs before the merge had it too |
+| 81 | run 74's own build again | 5.08 fps, 11.9 GB, no such allocations: run 74 was not luck |
+| 82 | the merged tree with pre.5's joined card-step reads, its full bake order, its first-start hold and the textures off | **5.49 fps, 12.1 GB** |
+| 83 | only the joined reads and the textures off | 4.44 fps, 12.0 GB: the joined reads went with the driver's allocations (both runs with them, none of five without) |
+| 84 | 83 with bake mode 1 (`VICTORY_THIN_BAKE=1`) | 5.35 fps, 11.9 GB: mode 2, pre.5's default, waits on the title's thread for every list before a bake and took a frame a second (4.12–4.44 in three runs). The profile has the joined reads off, mode 1 and the textures off |
+| 85 | the title's mapping calls kept in the runtime's books too (`VICTORY_SOFT_VIEWS=1`) | **8.36 fps at 12.3 GB**, the wineserver from 69 % to 31 %: run 75's 16 GB with the same switch were the driver's allocations, not these views. Now the profile's |
+| 86 | the same, 8 minutes | **8.50 fps** over 60–240 s and **6.70** over 240–480 s (the stretch from 330 s had been about 1 fps); **15–18 fps** from 210 to 300 s; the wineserver at 28 %. 14.5 GB at most: the driver's allocations in the PC's memory grew from 0.2 to 2.1 GB as the card filled, the anonymous memory from 4.4 to 5.5 GB |
+| 87 | what shaders wrote put back into the pages of views kept in the books, not through views made real for it (`SoftViews::write`) | **10.10 fps** over 60–240 s, **14.6–15.6 fps from 120 s on**, about 4,800 draws a frame (3,200 before); the wineserver at **3 %**, maps and unmaps in play down to tens in 10 s. 14.7 GB at most, 2.7 GB of it the driver's allocations as the card filled |
 
 **The wineserver (runs 70–78).** What bounds the frame rate under Proton is
 the wineserver, one thread for the whole prefix. Every `MapViewOfFile3` and
@@ -67,7 +76,10 @@ on them (runs 64–69) moved the waits without changing the frame rate. Two
 things set its load: how many views the process holds (the runtime's ~77,000
 of title memory, a view per run of pages; the windows' ~11,000) and how many
 it maps and unmaps (the windows' remaps, then the title's). The 10-second
-"views mapped and unmapped" line of the log says both.
+"views mapped and unmapped" line of the log says both. Keeping the title's
+views in the runtime's books (`VICTORY_SOFT_VIEWS=1`, run 85) and writing
+what shaders wrote into their pages (run 87) took the server from 88 % to
+3 % and the frame rate from 2.65 to 10.1 fps over the same stretch.
 
 **DLSS and FSR here.** trustno1's tree has DLSS upscaling and frame
 generation through NVIDIA Streamline, and AMD FSR 3 frame generation for

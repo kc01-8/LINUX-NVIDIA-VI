@@ -46,8 +46,8 @@ Experimental with vkd3d-proton from master), branch `kc/foxhound`,
 | **Looks** | ✅ Most of the scene is drawn with its lighting and materials; by the maintainer's eye already ahead of the other public Linux attempts |
 | **Shaders** | ✅ **2,533 of the 2,534 shaders** the title asked for in a run translate (**99.96 %**); all **2,185** host pipelines made, **none failed** |
 | **What reaches the screen** | ⚠️ Of about 2,440 draws and dispatches a frame, **~69 % are drawn**; ~19 % are ray-tracing work left out on purpose; ~12 % wait for pipelines that are still compiling, or are the one program that does not translate |
-| **Frame rate** | ⚠️ **~5 fps** over the first four minutes in the profile's memory-saving settings (runs 74 and 77), **~10 fps** with copies in place of views at 15.4 GB (run 73); up to 15 in light scenes. The **wineserver** is what holds frames back (runs 70–78). Goal: **60** |
-| **Memory** | ✅ 11.9 GB at most that cannot be reclaimed, title memory read in place (the goal: 12–14 GB, as on a console; run 74); 15.4–16.0 GB in the faster modes (runs 73, 75) |
+| **Frame rate** | ⚠️ **14.6–15.6 fps** in play from 2 minutes in, **10.1 fps** over the first four minutes with loading (run 87; 2.65 the same day, run 72). What held frames back was the **wineserver** (runs 70–87). Goal: **60** |
+| **Memory** | ⚠️ 12.3–14.7 GB at most that cannot be reclaimed, title memory read in place (the goal: 12–14 GB, as on a console; runs 85–87). The top 2–3 GB are the driver's allocations in the PC's memory once the card is full |
 | **Overlay** | ✅ A numbers panel (`VICTORY_PANEL=1` or F3): frame rate, frame-time and FPS graphs, every core, the card, VRAM and RAM, a frame's work, and a tape of the shaders and pipelines being made |
 | **Builds on Linux** | ✅ `victory.exe` cross-builds (gnullvm); unit tests run under Proton's Wine |
 
@@ -91,6 +91,7 @@ days** (2026-11-26 to 2026-11-27) and 44 recorded runs.
 | 11-28 | runs 52–56 | trustno1's 64 newer commits, foxhound 0.2.0-pre.4's settings and hyphennn's static-sampler order brought over; write faults under the guards' lock again | **every pipeline made by 90 seconds** on a second start (NVIDIA's compiler had been 41–46 % of the CPU in play); no more early stops (all five came of unlocked write faults); 12.1–12.3 GB |
 | 11-28 | runs 57–69 | A timeline of where each frame waits; the waits on our own locks and on Wine's address-space calls shortened one by one | The waits moved, the frame rate did not (4.4 fps over the same stretch) |
 | 11-28 | runs 70–78 | `perf` of the process and of the wineserver; maps and unmaps counted; the windows over the page pool limited to cells that do not churn | **Found what holds frames back**: the wineserver walks the process's ~90,000 views for every map and unmap, 90 % of a core, and the process waits behind it (1.2 of 16 cores busy). **2.65 → 4.94 fps** at 11.9 GB; 10.0 fps with no windows at 15.4 GB. Lower resolution changes nothing |
+| 11-28 | runs 79–87 | trustno1's mouse and keyboard and foxhound 0.2.0-pre.5 brought over (three of its defaults off here); the title's views kept in the runtime's books; what shaders wrote put into their pages | **The wineserver from 88 % of a core to 3 %**: **14.6–15.6 fps** in play from 2 minutes in, 10.1 over the first four minutes, at 12.3–14.7 GB |
 
 ## What this fork adds for Linux
 
@@ -161,40 +162,28 @@ the log's 10-second "views mapped and unmapped" line and the frame rate over
 one stretch of the run (`fpsavg.py --skip 60 --until 240`: every run passes
 the same scenes at the same times), within 12–14 GB.
 
-1. **Upstream work first (no runs needed to bring it over).** foxhound
-   0.2.0-pre.3 to pre.5 (squashed releases, ported by their content):
-   placed views that keep memory flat in long play (about 3 GB more every
-   20 minutes before), the texture sweep for long sessions, preludes from a
-   shared pool (about 190 alive instead of 1,100), card steps that read
-   adjacent places in one copy (6,300 to 1,781 copies a frame), textures
-   made in the PC's memory when the card is full, DLSS on the Series S
-   start. trustno1: the start's crash fixes, the long-session memory
-   switches, the DLSS fixes, mouse and keyboard controls, the clippy fixes,
-   the Linux build notes.
-2. **The title's mapping calls kept in the books without reading their
-   pages through copies.** `VICTORY_SOFT_VIEWS=1` took the wineserver from
-   68 % to 34 % and the frame rate from 4.94 to 8.61 fps, but 4 GB more
-   (run 75), because memory with such views is read through copies. The
-   books know each page's section and offset, so the windows in place can
-   map them from the section directly (`crates/victory-hle/src/modules/xmem.rs`
-   `soft_read`, `crates/victory-gpu/src/inplace.rs` `sources`).
+1. **What holds frames back now.** With the wineserver at 3 %, profile the
+   process again (`perf stat` and `perf record` of it at 3 minutes): the
+   submitting thread, the title's own threads, the card.
+2. **Memory once the card is full.** The driver puts allocations in the
+   PC's memory when the card has no room, 2–3 GB by 4 minutes (counted as
+   the kernel's in `mem-cg.csv`): keep the card under its budget, or the
+   texture line lower (`VICTORY_TEXTURE_ROOM_PERCENT`).
 3. **Fewer requests for the windows over the page pool.** A window is
    remade whole when the title remaps one page under it; cells let go 4
-   times get copies now. Next: smaller windows, or remade only when the card
+   times get copies. Next: smaller windows, or remade only when the card
    next reads them.
 4. **The page pool through the card's page tables (a probe first).** The
    console's card reads the same 64 KiB pages as its CPU, and D3D12's tiles
    are 64 KiB too: a few large heaps over the pool, imported once, and
    reserved buffers whose tiles follow the title's mappings
-   (`UpdateTileMappings`) would make no wineserver request per remap. First:
-   whether vkd3d-proton and the driver bind sparse buffers to imported host
-   memory.
+   (`UpdateTileMappings`) would need no host view at all.
 5. **DLSS and FSR 3 frame generation, with the user's own NVIDIA files.**
    Streamline's `sl.dlss.dll` and NVIDIA's `nvngx_dlss.dll` (NVIDIA's
    Streamline SDK; not in this repository) give DLSS upscaling on the
    Series X start, and with it AMD's FSR 3 frame generation on RTX 30 cards
    (DLSS frame generation does not run on them). It doubles the frames
-   shown, not the frames made, so it pays once those are near 30.
+   shown, not the frames made.
 6. **The Series S start**, still not measured (run 78 passed its switch to
    the title).
 7. **The title's own frame loop.** Its main thread spins in a yield loop
