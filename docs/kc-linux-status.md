@@ -77,6 +77,28 @@ pressed once 18 s in. The runs before these, on hyphennn's tree, are in
 | 113–116 | 71cae091 without the fix: the old build, then rebuilt with this toolchain | 13.80 and 14.20 fps over 120–240 s with the old build; 13.74 and 11.73 (with 4 GB of the driver's allocations) rebuilt: the fix is not what the frames went by, the runs differ by about a frame a second whatever the build |
 | 117–121 | a frame recorded at 3 minutes (`VICTORY_RECORD`, diagnostics build) | the title stopped at its first submission with the recorder on: vkd3d-proton takes a submitted list only with one of its own method tables, and the recorder gives every list its own copy. Fixed (lists have their own tables back while they are sent); run 121 recorded 39 submissions, 299 lists, 33,665 resources, 1,082 pipelines (6.8 GB) |
 | replay | `victory replay` of it under Proton's wine | **the frame costs 56–61 ms on the card** (about 17 fps; the console's is 33 ms): dispatches 16 ms, indirect dispatches 8 ms, mesh draws 6 ms, draws 4 ms, our own passes (argument clamps, card compares) under 2 ms; no pipeline above 1.3 ms of 1,082. Barriers merged: no change (57.4 → 57.0 ms); none of the unordered-access ones: slower. What the card spends is the title's shaders as translated: the next work is the translation's speed, and fewer pixels (DLSS, FSR) |
+| 122–123 | foxhound v0.8 and v0.8.1 brought over (`kc/foxhound-v081`, 08b28212), release build, `b70885a5` | 12.76 fps over 120–240 s (run 123) against 12.10–12.45 before (runs of 13:10–13:15 UTC, cbfab2f8): no change beyond the runs' own spread; 13.5 GB at most. **Run 122 reached 16.8 GB that could not be reclaimed at about 180 s and the memory guard stopped it**, the 1-in-4 run with the driver's allocations in the PC's memory |
+| 124 | the same, with `perf` of the process and the wineserver 72 s in, in the slow stretch | **the NVIDIA driver crashed at about 156 s**: 30 `Failed to insert new mapping node` in 5 s, Xid 31 (an MMU fault), then a NULL pointer in the driver's `btreeUnlink`; the kernel needed a reboot. The same bug as run 26's frozen desktop (open-gpu-kernel-modules#1540); every run since 11-27 logs 1–3 of those lines, a burst is what kills it. No profile came of it |
+
+**Where the slow minutes go (runs 113–123).** Every run plays at 30 fps
+through the opening, then at **1–3 fps for about 90 s** (from about 55 s to
+150 s), then at 14–16. In that stretch the frame line's "preparing" is
+300–1,000 ms, almost all of it **copies of title memory: 40–110 MB a frame
+at about 100 MB/s**, with 0.0 ms on the GPU. Afterwards the same copies run
+at about 1 GB/s (20–46 ms for 33–37 MB). The card is idle in that stretch, so
+it is the CPU side: what those copies wait on (most likely Wine's one lock
+for the address space, taken by every page protection, write-watch question
+and fault) is the next thing to profile.
+
+**What the frame leaves out (run 122).** About 340 of 5,000 draws and
+dispatches a frame are dropped "without a host pipeline (0 being made)":
+the one compute program that does not translate, `6b82bc7d22016cb5` ("no
+wave32 lowering"), and the draws that read what it makes. About 600 indirect
+dispatches of the ray-tracing passes are left out on purpose (no structure
+builder). trustno1's newer translator lowers more 64-lane programs on
+32-lane hosts (a wave-wide form for those no other form lowers, programs
+folded onto 32 lanes, `VICTORY_WAVE_FOLDED`): the first thing to try on this
+program, on the recorded frame.
 
 **The wineserver (runs 70–78).** What bounds the frame rate under Proton is
 the wineserver, one thread for the whole prefix. Every `MapViewOfFile3` and
