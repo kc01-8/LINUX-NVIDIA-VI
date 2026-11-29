@@ -65,7 +65,7 @@ pub fn enabled() -> bool {
 pub enum Mode {
     /// `0`: never.
     Off,
-    /// The default (`1`, `last`): only once every other form, the approximate
+    /// The default (unset, `last`): only once every other form, the approximate
     /// ones too, has left the program at 64 lanes. Tried first, it took 77
     /// programs of the title that other forms run (58 of them exactly) and
     /// cost the card's memory: 1.2-1.5 GB more of the process's own and 2 GB
@@ -74,8 +74,8 @@ pub enum Mode {
     /// fps to 3. Only one program of the title needs it
     /// (`CS_CollectTriangles_Meshlets`, 6b82bc7d22016cb5).
     Last,
-    /// `first`: before the other forms, as when it came (exact wherever it
-    /// applies, where the others may be approximate).
+    /// `1` or `first`: before the other forms, as when it came (exact wherever
+    /// it applies, where the others may be approximate).
     First,
 }
 
@@ -83,7 +83,7 @@ pub fn mode() -> Mode {
     static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
     *MODE.get_or_init(|| match std::env::var("VICTORY_WAVE_FOLDED").as_deref().map(str::trim) {
         Ok("0") => Mode::Off,
-        Ok("first") => Mode::First,
+        Ok("1" | "first") => Mode::First,
         _ => Mode::Last,
     })
 }
