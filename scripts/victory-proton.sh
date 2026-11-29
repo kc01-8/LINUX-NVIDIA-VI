@@ -64,6 +64,11 @@ mkdir -p -- "$DXVK_STATE_CACHE_PATH"
 # umu nothing sets one (Steam does, for its games), and vkd3d-proton's cache
 # above keeps only SPIR-V, so without it every run compiles every pipeline
 # again (run 44: NVIDIA's compiler was 46 % of the CPU three minutes in).
+# NVIDIA's updater, which Streamline 2.10's interposer starts whatever the
+# preferences say (`-api bootstrap`, `-api update -type dll`, a pair per
+# plugin) and which Proton puts in system32: not started, so nothing is
+# fetched; DLSS runs from the folder's own files (2.10.3 checked, 11-29).
+export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}nvngx_update.exe=d"
 export __GL_SHADER_DISK_CACHE=${__GL_SHADER_DISK_CACHE:-1}
 export __GL_SHADER_DISK_CACHE_PATH=${__GL_SHADER_DISK_CACHE_PATH:-$cache_home/victory/nvidia}
 mkdir -p -- "$__GL_SHADER_DISK_CACHE_PATH"
