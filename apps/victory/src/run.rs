@@ -417,6 +417,7 @@ fn stacks_when_frames_stop() {
                 continue;
             }
             victory_loader::dump_stacks_raw(&modules);
+            victory_loader::dump_unix_side();
             dumps += 1;
             if dumps == 2 {
                 return;

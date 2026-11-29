@@ -54,7 +54,7 @@ pub use crash::save_on_crash;
 pub use prepare::{PrepareError, PreparedImage, prepare};
 pub use resolve::{ImportResolver, Provenance, Resolution};
 #[cfg(windows)]
-pub use stacks::{dump_stacks, dump_stacks_raw, modules_now};
+pub use stacks::{dump_stacks, dump_stacks_raw, dump_unix_side, modules_now};
 #[cfg(all(windows, feature = "diagnostics"))]
 pub use stacks::dump_stacks_on_schedule;
 #[cfg(all(windows, feature = "diagnostics"))]

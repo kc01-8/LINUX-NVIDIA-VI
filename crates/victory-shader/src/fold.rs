@@ -52,12 +52,40 @@ const SCC: u8 = 253;
 /// VGPRs past the twins the rewrite uses itself.
 const TEMP_VGPRS: u16 = 2;
 
-/// Whether console wave64 compute programs that a 32-lane host cannot run in
-/// another exact form are folded: on unless `VICTORY_WAVE_FOLDED=0`. Part of
-/// the translation: the shader cache keys on it.
+/// Whether console wave64 compute programs a 32-lane host cannot run in
+/// another form are folded: on unless `VICTORY_WAVE_FOLDED=0`. Part of the
+/// translation: the shader cache keys on it.
 pub fn enabled() -> bool {
-    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *ON.get_or_init(|| std::env::var_os("VICTORY_WAVE_FOLDED").is_none_or(|v| v != "0"))
+    mode() != Mode::Off
+}
+
+/// Where the fold stands among a stuck wave64 program's forms
+/// (`VICTORY_WAVE_FOLDED`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Mode {
+    /// `0`: never.
+    Off,
+    /// The default (`1`, `last`): only once every other form, the approximate
+    /// ones too, has left the program at 64 lanes. Tried first, it took 77
+    /// programs of the title that other forms run (58 of them exactly) and
+    /// cost the card's memory: 1.2-1.5 GB more of the process's own and 2 GB
+    /// more of the driver's in the PC's memory 80 s in (runs 125-126 against
+    /// 122-123, RTX 3080 Ti), and on trustno1's fork players fell from 15-20
+    /// fps to 3. Only one program of the title needs it
+    /// (`CS_CollectTriangles_Meshlets`, 6b82bc7d22016cb5).
+    Last,
+    /// `first`: before the other forms, as when it came (exact wherever it
+    /// applies, where the others may be approximate).
+    First,
+}
+
+pub fn mode() -> Mode {
+    static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
+    *MODE.get_or_init(|| match std::env::var("VICTORY_WAVE_FOLDED").as_deref().map(str::trim) {
+        Ok("0") => Mode::Off,
+        Ok("first") => Mode::First,
+        _ => Mode::Last,
+    })
 }
 
 /// Which console half a copy of a vector instruction runs for.

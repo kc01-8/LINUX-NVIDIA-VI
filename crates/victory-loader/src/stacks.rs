@@ -9,13 +9,13 @@ use windows_sys::Wdk::System::Threading::{
 };
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, INVALID_HANDLE_VALUE, LocalFree};
 use windows_sys::Win32::System::Diagnostics::Debug::{
-    CONTEXT, CONTEXT_FULL_AMD64, GetThreadContext,
+    CONTEXT, CONTEXT_FULL_AMD64, GetThreadContext, ReadProcessMemory,
 };
 use windows_sys::Win32::System::Diagnostics::ToolHelp::{
     CreateToolhelp32Snapshot, TH32CS_SNAPTHREAD, THREADENTRY32, Thread32First, Thread32Next,
 };
 use windows_sys::Win32::System::Threading::{
-    GetCurrentProcessId, GetCurrentThreadId, GetThreadDescription, OpenThread, ResumeThread,
+    GetCurrentProcess, GetCurrentProcessId, GetCurrentThreadId, GetThreadDescription, OpenThread, ResumeThread,
     SuspendThread, THREAD_GET_CONTEXT, THREAD_QUERY_INFORMATION, THREAD_SUSPEND_RESUME,
 };
 
@@ -235,6 +235,24 @@ mod tests {
         waiting.join().unwrap();
     }
 
+    /// Under Wine the Unix side lists this process's threads, the one blocked
+    /// on a lock among them, and the executable mappings (elsewhere: nothing).
+    #[test]
+    fn under_wine_the_unix_side_lists_every_thread() {
+        let lock = std::sync::Arc::new(std::sync::Mutex::new(()));
+        let held = lock.lock().unwrap();
+        let other = lock.clone();
+        let waiting = std::thread::spawn(move || drop(other.lock()));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        if let Some(text) = super::unix_side() {
+            eprintln!("{text}");
+            assert!(text.lines().filter(|l| l.starts_with("  ") && l.contains(" | ")).count() >= 2, "{text}");
+            assert!(text.contains("executable mappings"), "{text}");
+        }
+        drop(held);
+        waiting.join().unwrap();
+    }
+
     use super::*;
 
     #[test]
@@ -389,4 +407,96 @@ pub fn dump_stacks_raw(modules: &[(usize, usize, String)]) {
     }
     eprint!("{text}");
     crate::crash::append_to_log(&text);
+}
+
+/// Under Wine, every thread's Unix side, from the process's own `/proc` (a
+/// process may read its own; Yama keeps a debugger out): its name, state, the
+/// kernel function it sleeps in and its system call line (number, six
+/// arguments, stack and instruction pointers). For a thread in `futex` (202)
+/// the futex word and the one 8 bytes past it are read too: in a glibc mutex
+/// that is its owner's Linux thread id, which names who holds a lock others
+/// wait for (Wine's lock on the address space is one). Then the executable
+/// mappings, to place the instruction pointers. Nothing (no `Z:` drive): not
+/// under Wine.
+pub fn dump_unix_side() {
+    if let Some(text) = unix_side() {
+        eprint!("{text}");
+        crate::crash::append_to_log(&text);
+    }
+}
+
+/// This process's Linux pid under Wine: the newest in `/proc` whose first
+/// argument is this executable's path (Wine shows the Windows command line
+/// there). `/proc/self` is no use: Wine opens files in its server, so `self`
+/// is the server; what is read is read here, so a thread's system call line
+/// is ours to read.
+fn unix_pid() -> Option<u32> {
+    use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
+    let mut name = [0u16; 1024];
+    // SAFETY: this executable's path into a buffer of that length.
+    let n = unsafe { GetModuleFileNameW(std::ptr::null_mut(), name.as_mut_ptr(), name.len() as u32) } as usize;
+    let ours = String::from_utf16_lossy(&name[..n.min(name.len())]).to_lowercase();
+    let mut newest: Option<(u64, u32)> = None;
+    for entry in std::fs::read_dir(r"Z:\proc").ok()?.flatten() {
+        let Some(pid) = entry.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else {
+            continue;
+        };
+        let Ok(line) = std::fs::read(entry.path().join("cmdline")) else {
+            continue;
+        };
+        let first = String::from_utf8_lossy(line.split(|&b| b == 0).next().unwrap_or_default()).to_lowercase();
+        if first.trim_matches('"') != ours {
+            continue;
+        }
+        let stat = std::fs::read_to_string(entry.path().join("stat")).unwrap_or_default();
+        let start = stat.rsplit_once(") ").and_then(|(_, r)| r.split(' ').nth(19)?.parse().ok()).unwrap_or(0);
+        if newest.is_none_or(|(at, _)| start >= at) {
+            newest = Some((start, pid));
+        }
+    }
+    newest.map(|(_, pid)| pid)
+}
+
+/// What [`dump_unix_side`] writes.
+fn unix_side() -> Option<String> {
+    use std::fmt::Write;
+    let pid = unix_pid()?;
+    let proc = std::path::PathBuf::from(format!(r"Z:\proc\{pid}"));
+    let root = proc.join("task");
+    let root = root.as_path();
+    let dir = std::fs::read_dir(root).ok()?;
+    let mut tids: Vec<u32> = dir.filter_map(|e| e.ok()?.file_name().to_str()?.parse().ok()).collect();
+    tids.sort_unstable();
+    let word = |at: u64| -> Option<u32> {
+        let mut v = 0u32;
+        // SAFETY: a read of our own process into a local, which fails
+        // rather than faults where nothing is mapped.
+        let ok = unsafe {
+            ReadProcessMemory(GetCurrentProcess(), at as *const c_void, (&raw mut v).cast(), 4, std::ptr::null_mut())
+        };
+        (ok != 0).then_some(v)
+    };
+    let mut text = format!("VIctory: the Unix side of {} threads of pid {pid} (tid, name, state, wchan | syscall)\n", tids.len());
+    for tid in tids {
+        let read = |f: &str| std::fs::read_to_string(root.join(tid.to_string()).join(f)).unwrap_or_default();
+        let stat = read("stat");
+        let state = stat.rsplit_once(") ").and_then(|(_, r)| r.split(' ').next()).unwrap_or("?").to_owned();
+        let syscall = read("syscall");
+        let _ = write!(text, "  {tid} {:?} {state} {} | {}", read("comm").trim(), read("wchan").trim(), syscall.trim());
+        let f: Vec<&str> = syscall.split_whitespace().collect();
+        if f.first() == Some(&"202")
+            && let Some(at) = f.get(1).and_then(|a| u64::from_str_radix(a.trim_start_matches("0x"), 16).ok())
+        {
+            let show = |v: Option<u32>| v.map_or_else(|| "?".to_owned(), |v| v.to_string());
+            let _ = write!(text, " [futex {at:#x}: word {}, +8 {}]", show(word(at)), show(word(at + 8)));
+        }
+        text.push('\n');
+    }
+    if let Ok(maps) = std::fs::read_to_string(proc.join("maps")) {
+        text.push_str("VIctory: executable mappings\n");
+        for line in maps.lines().filter(|l| l.split_whitespace().nth(1).is_some_and(|p| p.contains('x')) && l.contains('/')) {
+            let _ = writeln!(text, "  {line}");
+        }
+    }
+    Some(text)
 }

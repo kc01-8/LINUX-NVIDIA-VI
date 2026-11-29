@@ -589,22 +589,29 @@ fn emit_once(
         };
         let done = |r: &Result<(HostShader, Option<u32>), ShaderError>| matches!(r, Ok((_, wave)) if *wave != Some(64));
         // Two console lanes per host lane (`crate::fold`), exact wherever the rewrite
-        // covers the program (`VICTORY_WAVE_FOLDED=0`: not).
-        if crate::fold::enabled() && fold_named(c) {
-            let r = folded(c, native, why);
-            match r {
+        // covers the program: last of all by default, first with `VICTORY_WAVE_FOLDED=first`
+        // (`0`: never).
+        let fold = |when: crate::fold::Mode| -> Option<HostShader> {
+            if crate::fold::mode() != when || !fold_named(c) {
+                return None;
+            }
+            match folded(c, native, why) {
                 Ok(shader) => {
                     if why {
                         eprintln!("WAVE64-RETRY folded: wave Some(32)");
                     }
-                    return Ok(shader);
+                    Some(shader)
                 }
                 Err(e) => {
                     if why {
                         eprintln!("WAVE64-RETRY folded: {e}");
                     }
+                    None
                 }
             }
+        };
+        if let Some(shader) = fold(crate::fold::Mode::First) {
+            return Ok(shader);
         }
         // Each host wave as a wave of its own (`lower::with_local_waves`),
         // for programs still stopped where not every lane runs.
@@ -796,6 +803,9 @@ fn emit_once(
                     return local.map(|(shader, _)| shader);
                 }
             }
+        }
+        if let Some(shader) = fold(crate::fold::Mode::Last) {
+            return Ok(shader);
         }
     }
     // SCC of a mask operation joined with a scalar test behind a per-lane skip (the 32-lane
