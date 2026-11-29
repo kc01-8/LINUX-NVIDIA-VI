@@ -65,17 +65,19 @@ pub fn enabled() -> bool {
 pub enum Mode {
     /// `0`: never.
     Off,
-    /// The default (unset, `last`): only once every other form, the approximate
-    /// ones too, has left the program at 64 lanes. Tried first, it took 77
-    /// programs of the title that other forms run (58 of them exactly) and
-    /// cost the card's memory: 1.2-1.5 GB more of the process's own and 2 GB
-    /// more of the driver's in the PC's memory 80 s in (runs 125-126 against
-    /// 122-123, RTX 3080 Ti), and on trustno1's fork players fell from 15-20
-    /// fps to 3. Only one program of the title needs it
+    /// The default (unset): after the forms that run the program exactly at
+    /// no cost of their own (without early-outs, without skips, local waves
+    /// in the idiom), before those that cost group barriers (deep skips,
+    /// wave-wide branches) and the approximate ones, where trustno1's fork
+    /// puts it (05d1c5641: foliage flickered with those forms taken). Tried
+    /// first, it took 77 of the title's programs, 40 of which the free exact
+    /// forms run, and cost memory: 1.2-1.5 GB more of the process's own and
+    /// 2 GB more of the driver's in the PC's 80 s in (runs 125-126 against
+    /// 122-123, RTX 3080 Ti); on trustno1's fork players fell from 15-20 fps
+    /// to 3. One program of the title needs it outright
     /// (`CS_CollectTriangles_Meshlets`, 6b82bc7d22016cb5).
-    Last,
-    /// `1` or `first`: before the other forms, as when it came (exact wherever
-    /// it applies, where the others may be approximate).
+    BeforeCostly,
+    /// `1` or `first`: before every other form, as when it came.
     First,
 }
 
@@ -84,7 +86,7 @@ pub fn mode() -> Mode {
     *MODE.get_or_init(|| match std::env::var("VICTORY_WAVE_FOLDED").as_deref().map(str::trim) {
         Ok("0") => Mode::Off,
         Ok("1" | "first") => Mode::First,
-        _ => Mode::Last,
+        _ => Mode::BeforeCostly,
     })
 }
 

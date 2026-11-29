@@ -589,10 +589,12 @@ fn emit_once(
         };
         let done = |r: &Result<(HostShader, Option<u32>), ShaderError>| matches!(r, Ok((_, wave)) if *wave != Some(64));
         // Two console lanes per host lane (`crate::fold`), exact wherever the rewrite
-        // covers the program: last of all by default, first with `VICTORY_WAVE_FOLDED=first`
-        // (`0`: never).
+        // covers the program: by default after the exact forms that cost nothing of their
+        // own, before those with group barriers and the approximate ones; first with
+        // `VICTORY_WAVE_FOLDED=1` (`0`: never). Tried once.
+        let fold_tried = std::cell::Cell::new(false);
         let fold = |when: crate::fold::Mode| -> Option<HostShader> {
-            if crate::fold::mode() != when || !fold_named(c) {
+            if crate::fold::mode() != when || !fold_named(c) || fold_tried.replace(true) {
                 return None;
             }
             match folded(c, native, why) {
@@ -727,6 +729,9 @@ fn emit_once(
         // form; no barriers), then the other exact forms; then approximate
         for exact in [true, false] {
             if !exact {
+                if let Some(shader) = fold(crate::fold::Mode::BeforeCostly) {
+                    return Ok(shader);
+                }
                 // Before anything approximate, the exact forms that cost group barriers.
                 // Every skip left out that the code after it cannot see
                 // ([`ir::without_skips`], `deep`): most of the body is then code every
@@ -804,7 +809,8 @@ fn emit_once(
                 }
             }
         }
-        if let Some(shader) = fold(crate::fold::Mode::Last) {
+        // (Where the forms above did not come to it.)
+        if let Some(shader) = fold(crate::fold::Mode::BeforeCostly) {
             return Ok(shader);
         }
     }
