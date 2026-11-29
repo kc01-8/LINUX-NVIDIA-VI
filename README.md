@@ -226,6 +226,22 @@ the same scenes at the same times), within 12–14 GB.
 
   Put `build.64/libs/d3d12/d3d12.dll` and `build.64/libs/d3d12core/d3d12core.dll`
   beside `victory.exe`, or pass their folder to `kc-run.sh --vkd3d`.
+
+  Master as of `71cae091` unlocks its memory budget lock twice when an
+  allocation falls back to the PC's memory, which a full card makes it do
+  60–350 times a run (`RtlReleaseSRWLockExclusive Lock … is not owned
+  exclusive!` in Proton's log), and the process can stand still after it.
+  Before building, change one line in `libs/vkd3d/memory.c`, in the
+  accounting after the loop over memory types of
+  `vkd3d_try_allocate_device_memory`:
+
+  ```c
+  if (!rebar_budget || !respect_budget)                       /* before */
+  if (vr != VK_SUCCESS || !rebar_budget || !respect_budget)   /* after  */
+  ```
+
+  The loop has already released the lock unless it ended on a successful
+  allocation from a budgeted ReBAR type.
 - **DXC**, Microsoft's open-source shader compiler: `dxcompiler.dll` and
   `dxil.dll` from `bin/x64` of a
   [DirectXShaderCompiler release](https://github.com/microsoft/DirectXShaderCompiler/releases),
