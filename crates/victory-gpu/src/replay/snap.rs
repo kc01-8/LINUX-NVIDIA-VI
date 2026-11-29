@@ -112,7 +112,16 @@ pub(super) fn submit(
             stop(r, &mut phase, &*e);
         }
     }
+    // (Each list with its own table while it is sent: [`hook::unshim`].)
+    // SAFETY: the lists are closed and being submitted; nothing records into
+    // them until the submission is sent.
+    let unshimmed: Vec<(*mut std::ffi::c_void, usize)> =
+        lists.iter().filter_map(|&p| unsafe { super::hook::unshim(p) }.map(|t| (p, t))).collect();
     go();
+    for (p, table) in unshimmed {
+        // SAFETY: as above.
+        unsafe { super::hook::reshim(p, table) };
+    }
     let mut states = lock(&r.states);
     for change in closed.iter().flatten().flat_map(|c| c.1.iter()) {
         states.change(change);

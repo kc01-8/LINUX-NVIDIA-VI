@@ -808,7 +808,7 @@ void main() {
             unsafe {
                 self.list.Close().unwrap();
                 let cmd: ID3D12CommandList = self.list.cast().unwrap();
-                self.queue.ExecuteCommandLists(&[Some(cmd)]);
+                crate::host::execute_lists(&self.queue, &[Some(cmd)]);
                 self.queue.Signal(&self.fence, self.submitted).unwrap();
                 self.fence
                     .SetEventOnCompletion(self.submitted, self.event)
@@ -1703,7 +1703,7 @@ void main(uint3 t : SV_DispatchThreadID) {
                         gpu.list.Close().unwrap();
                         gpu.submitted += 1;
                         let cmd: ID3D12CommandList = gpu.list.cast().unwrap();
-                        gpu.queue.ExecuteCommandLists(&[Some(cmd)]);
+                        crate::host::execute_lists(&gpu.queue, &[Some(cmd)]);
                         let _ = gpu.queue.Signal(&gpu.fence, gpu.submitted);
                         let _ = gpu.fence.SetEventOnCompletion(gpu.submitted, gpu.event);
                         WaitForSingleObject(gpu.event, 8_000);
@@ -1861,7 +1861,7 @@ void main(uint3 g : SV_GroupID, uint i : SV_GroupIndex) {
             let began = std::time::Instant::now();
             // SAFETY: a closed list of ours; waited for.
             unsafe {
-                gpu.queue.ExecuteCommandLists(&[Some(one.1.cast().unwrap())]);
+                crate::host::execute_lists(&gpu.queue, &[Some(one.1.cast().unwrap())]);
                 sent += 1;
                 gpu.queue.Signal(&gpu.fence, sent).unwrap();
                 let _ = gpu.fence.SetEventOnCompletion(sent, gpu.event);
@@ -1994,7 +1994,7 @@ void main(uint3 g : SV_GroupID, uint i : SV_GroupIndex) {
                     while sent.load(SeqCst) < done + 5 {
                         let n = sent.load(SeqCst);
                         let list: ID3D12CommandList = lists[(n % 6) as usize].1.cast().unwrap();
-                        gpu.queue.ExecuteCommandLists(&[Some(list)]);
+                        crate::host::execute_lists(&gpu.queue, &[Some(list)]);
                         let _ = gpu.queue.Signal(&gpu.fence, n + 1);
                         sent.store(n + 1, SeqCst);
                     }
@@ -3885,7 +3885,7 @@ void work() {
             unsafe {
                 self.list.Close().unwrap();
                 let run: ID3D12CommandList = self.list.cast().unwrap();
-                self.queue.ExecuteCommandLists(&[Some(run)]);
+                crate::host::execute_lists(&self.queue, &[Some(run)]);
                 self.queue.Signal(&self.fence, self.submitted).unwrap();
                 self.fence.SetEventOnCompletion(self.submitted, self.event).unwrap();
                 WaitForSingleObject(self.event, INFINITE);
@@ -4004,7 +4004,7 @@ void work() {
                         // done with all of them).
                         l.Close().unwrap();
                         let run: ID3D12CommandList = l.cast().unwrap();
-                        self.queue.ExecuteCommandLists(&[Some(run)]);
+                        crate::host::execute_lists(&self.queue, &[Some(run)]);
                         l.Reset(&self.allocator, None).unwrap();
                     } else {
                         l.EndQuery(&self.stamps, D3D12_QUERY_TYPE_TIMESTAMP, 1);

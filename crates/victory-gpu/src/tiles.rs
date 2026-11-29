@@ -919,7 +919,7 @@ void look() {
             unsafe {
                 self.list.Close().unwrap();
                 let run: ID3D12CommandList = self.list.cast().unwrap();
-                self.queue.ExecuteCommandLists(&[Some(run)]);
+                crate::host::execute_lists(&self.queue, &[Some(run)]);
                 self.queue.Signal(&self.fence, self.submitted).unwrap();
                 self.fence.SetEventOnCompletion(self.submitted, self.event).unwrap();
                 // Never without end: a step is a few copies of a few

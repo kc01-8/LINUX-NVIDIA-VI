@@ -431,7 +431,7 @@ fn bench_indirect_draw_barriers() {
             list.Close().unwrap();
             let recorded = recording.elapsed().as_secs_f64() * 1e3;
             let running = std::time::Instant::now();
-            queue.ExecuteCommandLists(&[Some(list.cast::<ID3D12CommandList>().unwrap())]);
+            crate::host::execute_lists(&queue, &[Some(list.cast::<ID3D12CommandList>().unwrap())]);
             submitted += 1;
             queue.Signal(&fence, submitted).unwrap();
             fence.SetEventOnCompletion(submitted, event).unwrap();

@@ -307,7 +307,7 @@ pub(crate) fn mapped(device: &ID3D12Device) -> windows::core::Result<()> {
             });
         }
         let Some(a) = aside.as_mut() else { return Ok(()) };
-        a.queue.ExecuteCommandLists(&[Some(a.list.clone())]);
+        crate::host::execute_lists(&a.queue, &[Some(a.list.clone())]);
         a.value += 1;
         a.queue.Signal(&a.fence, a.value)?;
         if a.fence.GetCompletedValue() < a.value {
@@ -4913,7 +4913,7 @@ impl Host {
                         }
                     }
                     list.Close()?;
-                    self.queue.ExecuteCommandLists(&[Some(list.cast()?)]);
+                    crate::host::execute_lists(&self.queue, &[Some(list.cast()?)]);
                     Ok(())
                 })()
             };
@@ -5267,7 +5267,7 @@ impl Host {
                 let lists = [Some(list.cast::<ID3D12CommandList>()?)];
                 let _fetching = crate::timeline::span("landing: fetching pieces");
                 if let Some(queue) = &copy_queue {
-                    queue.ExecuteCommandLists(&lists);
+                    crate::host::execute_lists(&queue, &lists);
                     queue.Signal(&fence, sent)?;
                     meanwhile();
                     fence.SetEventOnCompletion(sent, event)?;
@@ -5279,7 +5279,7 @@ impl Host {
                 // In the order of the queue: the sends of title bytes so
                 // far are ahead of this fetch, every later one behind it.
                 let order = QUEUE_ORDER.lock().unwrap_or_else(|e| e.into_inner());
-                self.queue.ExecuteCommandLists(&lists);
+                crate::host::execute_lists(&self.queue, &lists);
                 let after = *order;
                 drop(order);
                 self.card_sent();
@@ -5573,7 +5573,7 @@ impl Host {
                         list.CopyBufferRegion(fetched, at, &plan.ranges[i].shadow.buffer, lo as u64, (hi - lo) as u64);
                     }
                     list.Close()?;
-                    self.queue.ExecuteCommandLists(&[Some(list.cast()?)]);
+                    crate::host::execute_lists(&self.queue, &[Some(list.cast()?)]);
                     self.card_sent();
                     *submitted += 1;
                     self.queue.Signal(&self.fence, *submitted)?;
@@ -6276,7 +6276,7 @@ impl Host {
             let signalled = unsafe {
                 let mut from = 0;
                 for to in cuts.into_iter().chain([lists.len()]) {
-                    self.queue.ExecuteCommandLists(&lists[from..to]);
+                    crate::host::execute_lists(&self.queue, &lists[from..to]);
                     from = to;
                 }
                 self.queue.Signal(&self.fence, *submitted)
@@ -6331,7 +6331,7 @@ impl Host {
             let started = std::time::Instant::now();
             // SAFETY: closed lists; the fence and event are ours.
             unsafe {
-                self.queue.ExecuteCommandLists(group);
+                crate::host::execute_lists(&self.queue, group);
                 self.card_sent();
                 let waited = self
                     .queue
@@ -9709,6 +9709,22 @@ fn chain_flags(tearing: bool) -> DXGI_SWAP_CHAIN_FLAG {
 /// The frame rate the meter last counted, in tenths of a frame a second (0: none yet): for the
 /// line at the top of the picture (`menu.rs`).
 pub(crate) static METER_FPS_TENTHS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// `crate::host::execute_lists(&queue, lists)`; with the frame recorder on, through
+/// [`crate::replay::execute_lists`], which vkd3d-proton needs to take its
+/// lists.
+///
+/// # Safety
+/// As `ExecuteCommandLists`.
+pub(crate) unsafe fn execute_lists(queue: &ID3D12CommandQueue, lists: &[Option<ID3D12CommandList>]) {
+    #[cfg(feature = "diagnostics")]
+    crate::replay::execute_lists(queue, lists);
+    #[cfg(not(feature = "diagnostics"))]
+    // SAFETY: the caller's.
+    unsafe {
+        queue.ExecuteCommandLists(lists)
+    };
+}
 
 /// Frames presented since the start ([`crate::presents`]).
 pub(crate) static PRESENTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
