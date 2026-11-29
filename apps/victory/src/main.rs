@@ -473,6 +473,10 @@ fn main() -> Result<()> {
             if let Some(n) = std::env::var("VICTORY_HOST_WAVE").ok().and_then(|v| v.parse().ok()) {
                 victory_shader::emit::set_host_max_wave(n);
             }
+            // `VICTORY_HOST_LDS_KB`: LDS a thread group may use past D3D12's 32 KiB, as the runtime is told.
+            if let Some(kb) = std::env::var("VICTORY_HOST_LDS_KB").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
+                victory_shader::emit::set_host_lds_bytes(kb.saturating_mul(1024));
+            }
             if let Some(file) = warm {
                 return translate::warm(paths, &file, jobs);
             }

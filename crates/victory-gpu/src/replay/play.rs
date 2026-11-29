@@ -1018,6 +1018,9 @@ impl Player {
                         });
                         if taken.get() && m.is_err() {
                             // Not for the root signature or the other stage recorded.
+                            if let Err(e) = &m {
+                                tracing::warn!(pipeline = %p.name, error = %e, "refused with the folder's shaders: made as recorded");
+                            }
                             kept.fetch_add(1, Ordering::Relaxed);
                             m = super::pso::make(&device, &p.parts, root, recorded);
                         } else if taken.get() {
