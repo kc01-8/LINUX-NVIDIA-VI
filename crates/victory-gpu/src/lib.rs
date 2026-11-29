@@ -42,6 +42,8 @@ pub mod frame;
 #[cfg(all(windows, feature = "diagnostics"))]
 mod book;
 #[cfg(windows)]
+mod heap;
+#[cfg(windows)]
 mod heap_marks;
 #[cfg(windows)]
 mod host;
