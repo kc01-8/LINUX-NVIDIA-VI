@@ -49,6 +49,22 @@ recorder stops, and the title goes on.
 
     victory replay <folder> [--loops 5] [--timing detailed] [experiments]
 
+Under Proton (`kc/foxhound`): record with a diagnostics build through
+`scripts/kc-run.sh` as usual, with `VICTORY_RECORD`, `VICTORY_RECORD_AT` and
+`VICTORY_HANG_STACKS=0` (the capture holds the title still for seconds).
+The report is printed, and umu drops victory's output; run the replay with
+Proton's own `wine` from the run folder's `bin` (vkd3d-proton's DLLs are
+there, beside `victory.exe`) to see it:
+
+    cd ~/.local/share/victory/runs/<run>/bin
+    VICTORY_DXC='Z:\path\to\dxc' WINEPREFIX=<the runs' prefix> \
+      WINEDLLOVERRIDES='d3d12,d3d12core=n,b' \
+      "<Proton>/files/bin/wine" ./victory.exe replay 'Z:\path\to\capture-1' \
+      --no-restore --loops 3 --timing detailed
+
+`--no-restore` when the frame and its copies do not fit in the card's memory
+(the report's last notes say so, and its times are not the card's then).
+
 `<folder>` is the one given as `VICTORY_RECORD` (its last capture) or a
 capture. Each loop puts back what the one before changed and sends the frame
 without waiting between submissions. Reported, from timestamps on the card:
