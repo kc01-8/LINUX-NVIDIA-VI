@@ -46,7 +46,7 @@ Experimental with vkd3d-proton from master), branch `kc/foxhound`,
 | **Looks** | ✅ Most of the scene is drawn with its lighting and materials; by the maintainer's eye already ahead of the other public Linux attempts |
 | **Shaders** | ✅ **2,533 of the 2,534 shaders** the title asked for in a run translate (**99.96 %**); all **2,185** host pipelines made, **none failed** |
 | **What reaches the screen** | ⚠️ Of about 2,440 draws and dispatches a frame, **~69 % are drawn**; ~19 % are ray-tracing work left out on purpose; ~12 % wait for pipelines that are still compiling, or are the one program that does not translate |
-| **Frame rate** | ⚠️ **14.6–15.6 fps** in play from 2 minutes in, **10.1 fps** over the first four minutes with loading (run 87; 2.65 the same day, run 72). What held frames back was the **wineserver** (runs 70–87). Goal: **60** |
+| **Frame rate** | ⚠️ **12–15 fps** in play from 2 minutes in, about 9–10 over the first four minutes with loading (runs 87–116; 2.65 before, run 72). What held frames back was the **wineserver** (runs 70–87); now it is **the card**: a recorded frame takes 56–61 ms on it (the console's: 33). Goal: **60** |
 | **Memory** | ⚠️ 12.3–14.7 GB at most that cannot be reclaimed, title memory read in place (the goal: 12–14 GB, as on a console; runs 85–87). The top 2–3 GB are the driver's allocations in the PC's memory once the card is full |
 | **Overlay** | ✅ A numbers panel (`VICTORY_PANEL=1` or F3): frame rate, frame-time and FPS graphs, every core, the card, VRAM and RAM, a frame's work, and a tape of the shaders and pipelines being made |
 | **Builds on Linux** | ✅ `victory.exe` cross-builds (gnullvm); unit tests run under Proton's Wine |
@@ -162,38 +162,45 @@ the log's 10-second "views mapped and unmapped" line and the frame rate over
 one stretch of the run (`fpsavg.py --skip 60 --until 240`: every run passes
 the same scenes at the same times), within 12–14 GB.
 
-1. **What holds frames back now.** With the wineserver at 3 %, profile the
-   process again (`perf stat` and `perf record` of it at 3 minutes): the
-   submitting thread, the title's own threads, the card.
-2. **Memory once the card is full.** The driver puts allocations in the
+1. **The card's time for the title's shaders.** With the wineserver at 3 %
+   the card is the frame's chain (runs 88–90): a recorded frame costs 56–61
+   ms on it (the console's: 33), spread over 1,082 pipelines, with no one
+   above 1.3 ms; our own passes take under 2 ms ([docs/replay.md](docs/replay.md),
+   which now runs under Proton). Translator changes can be tried on the
+   recorded frame in seconds (`victory replay --retranslate`, `--shaders`):
+   the 64-lane programs on 32-lane waves, spills, shared memory.
+2. **An occasional stop.** 3 runs in about 30 stood still 76–145 s in, the
+   whole process; vkd3d-proton's lock fix did not end it. When frames stop,
+   every thread's place goes to `crashes.log` (`dump_stacks_raw`).
+3. **Memory once the card is full.** The driver puts allocations in the
    PC's memory when the card has no room, 2–3 GB by 4 minutes (counted as
    the kernel's in `mem-cg.csv`): keep the card under its budget, or the
    texture line lower (`VICTORY_TEXTURE_ROOM_PERCENT`).
-3. **Fewer requests for the windows over the page pool.** A window is
+4. **Fewer requests for the windows over the page pool.** A window is
    remade whole when the title remaps one page under it; cells let go 4
    times get copies. Next: smaller windows, or remade only when the card
    next reads them.
-4. **The page pool through the card's page tables (a probe first).** The
+5. **The page pool through the card's page tables (a probe first).** The
    console's card reads the same 64 KiB pages as its CPU, and D3D12's tiles
    are 64 KiB too: a few large heaps over the pool, imported once, and
    reserved buffers whose tiles follow the title's mappings
    (`UpdateTileMappings`) would need no host view at all.
-5. **DLSS and FSR 3 frame generation, with the user's own NVIDIA files.**
+6. **DLSS and FSR 3 frame generation, with the user's own NVIDIA files.**
    Streamline's `sl.dlss.dll` and NVIDIA's `nvngx_dlss.dll` (NVIDIA's
    Streamline SDK; not in this repository) give DLSS upscaling on the
    Series X start, and with it AMD's FSR 3 frame generation on RTX 30 cards
    (DLSS frame generation does not run on them). It doubles the frames
    shown, not the frames made.
-6. **The Series S start**, still not measured (run 78 passed its switch to
+7. **The Series S start**, still not measured (run 78 passed its switch to
    the title).
-7. **The title's own frame loop.** Its main thread spins in a yield loop
+8. **The title's own frame loop.** Its main thread spins in a yield loop
    (run 70) and, in some stretches, in a lookup of its pools' object handles
    until another thread adds one (`VICTORY_HANDLE_TABLE=1`). Profile again
    once the wineserver is not the limit.
-8. **Write tracking without guards where Wine can keep a write watch**
+9. **Write tracking without guards where Wine can keep a write watch**
    (`crates/victory-gpu/src/watch.rs`, `xmem.rs`): Proton keeps write watches
    with userfaultfd and `PAGEMAP_SCAN`, no faults and no protection changes.
-9. **Ray tracing**, with `VICTORY_BVH_BUILDER=1` as the starting point; **the
+10. **Ray tracing**, with `VICTORY_BVH_BUILDER=1` as the starting point; **the
    meshlet program** (`VICTORY_WAVE_WHY=1`, `crates/victory-shader/src/emit/lower.rs`);
    **device method `0x218`**, precompiled native modules
    ([JMAN730's tree](https://github.com/JMAN730/victory) parses their pieces).
