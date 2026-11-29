@@ -9710,6 +9710,9 @@ fn chain_flags(tearing: bool) -> DXGI_SWAP_CHAIN_FLAG {
 /// line at the top of the picture (`menu.rs`).
 pub(crate) static METER_FPS_TENTHS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
+/// Frames presented since the start ([`crate::presents`]).
+pub(crate) static PRESENTS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Logs how even the frames since the last line were: the median, the 95th
 /// and 99th percentile and the longest interval between presents, and how
 /// many took over 50 and over 100 ms (a frame rate of 30 with every frame
@@ -9777,6 +9780,7 @@ impl Meter {
         tracing::debug!(target: "victory_gpu::frame", token = crate::frame::current(), "present");
         #[cfg(feature = "diagnostics")]
         crate::copystat::presented();
+        PRESENTS.fetch_add(1, Ordering::Relaxed);
         self.frames += 1;
         #[cfg(feature = "diagnostics")]
         {

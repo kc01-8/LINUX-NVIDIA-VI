@@ -154,3 +154,9 @@ pub use watch::{
 pub fn own_view_calls() -> [u64; 2] {
     inplace::own_view_calls()
 }
+
+/// Frames presented since the start.
+#[cfg(windows)]
+pub fn presents() -> u64 {
+    host::PRESENTS.load(std::sync::atomic::Ordering::Relaxed)
+}

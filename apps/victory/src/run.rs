@@ -359,6 +359,7 @@ pub fn run(
     }
     victory_loader::report_crashes();
     victory_loader::log_crashes_to(temp.with_file_name("crashes.log"));
+    stacks_when_frames_stop();
     victory_hle::runtime::use_console_timers();
     #[cfg(feature = "diagnostics")]
     diagnostics(&image, &cfg);
@@ -380,6 +381,40 @@ pub fn run(
         .map_err(|_| anyhow::anyhow!("title main thread panicked"))??;
     println!("title exited with {code}");
     Ok(())
+}
+
+/// Every thread's stack into the crash log once frames stop: none presented
+/// for 20 s after the first 100, and again 20 s later
+/// (`VICTORY_HANG_STACKS=0`: not). Under Wine a debugger cannot attach to
+/// the title's process (Yama's `ptrace_scope` 1), and twice in sixteen runs
+/// it stood still 76-80 s in (runs 91, 95). The dump runs only then: on
+/// others it has crashed in the system's unwinder (run 101).
+fn stacks_when_frames_stop() {
+    if std::env::var_os("VICTORY_HANG_STACKS").is_some_and(|v| v == "0") {
+        return;
+    }
+    let _ = std::thread::Builder::new().name("victory-hang-watch".into()).spawn(|| {
+        const STILL: std::time::Duration = std::time::Duration::from_secs(20);
+        let (mut seen, mut since) = (0, std::time::Instant::now());
+        let mut dumps = 0;
+        loop {
+            std::thread::sleep(std::time::Duration::from_secs(2));
+            let now = victory_hle::presents();
+            if now != seen {
+                (seen, since) = (now, std::time::Instant::now());
+                continue;
+            }
+            if seen < 100 || since.elapsed() < STILL {
+                continue;
+            }
+            victory_loader::dump_stacks();
+            dumps += 1;
+            if dumps == 2 {
+                return;
+            }
+            since = std::time::Instant::now();
+        }
+    });
 }
 
 /// The debugging aids (README): scheduled stack dumps, watched values and
