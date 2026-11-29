@@ -97,12 +97,15 @@ pub(crate) fn other_threads() -> Vec<u32> {
     ids
 }
 
-/// Prints every other thread's stack to stderr. Each thread is suspended
-/// only while its context is read and unwound into a buffer allocated
-/// beforehand (it may hold the heap lock).
+/// Prints every other thread's stack to stderr, and puts it in the crash
+/// log (a program without a console has no stderr: under Proton the lines
+/// went nowhere). Each thread is suspended only while its context is read
+/// and unwound into a buffer allocated beforehand (it may hold the heap
+/// lock); the text is made after it runs again.
 pub fn dump_stacks() {
+    use std::fmt::Write;
     let ids = other_threads();
-    eprintln!("VIctory: stacks of {} threads", ids.len());
+    let mut text = format!("VIctory: stacks of {} threads\n", ids.len());
     for id in ids {
         // SAFETY: opens a thread of our own process.
         let thread = unsafe {
@@ -116,17 +119,20 @@ pub fn dump_stacks() {
             continue;
         }
         let (frames, (priority, base, affinity)) = frames_of(thread);
-        eprintln!(
+        let _ = writeln!(
+            text,
             "  thread {id} \"{}\" start {} priority {priority} (base {base}) affinity {affinity:#x}",
             name_of(thread),
             locate(start_of(thread))
         );
         for (i, pc) in frames.into_iter().enumerate() {
-            eprintln!("    #{i:<2} {}", locate(pc as usize));
+            let _ = writeln!(text, "    #{i:<2} {}", locate(pc as usize));
         }
         // SAFETY: we opened it.
         unsafe { CloseHandle(thread) };
     }
+    eprint!("{text}");
+    crate::crash::append_to_log(&text);
 }
 
 /// The thread's frames and its current and base scheduling priority (0-31).
