@@ -80,4 +80,11 @@ fi
 windows_title=${title//\//\\}
 windows_binary=${binary//\//\\}
 export STEAM_COMPAT_INSTALL_PATH=${STEAM_COMPAT_INSTALL_PATH:-$(dirname -- "$binary")}
+# `VICTORY_SUBCOMMAND=replay`: another of victory's commands with the same
+# prefix and caches, given what follows the title (the title is still named,
+# for STEAM_COMPAT_INSTALL_PATH and kc-run's run folder): `kc-run.sh --dry ...
+# TITLE.exe 'Z:\path\to\capture' --timing detailed` runs a recorded frame.
+if [[ -n ${VICTORY_SUBCOMMAND:-} ]]; then
+    exec umu-run "Z:$windows_binary" "$VICTORY_SUBCOMMAND" "$@"
+fi
 exec umu-run "Z:$windows_binary" run "Z:$windows_title" "$@"
