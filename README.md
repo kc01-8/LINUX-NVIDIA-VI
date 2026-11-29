@@ -37,28 +37,40 @@ By [kc01-8](https://github.com/kc01-8), developed with
 ## Status at a glance
 
 On the test PC (RTX 3080 Ti 12 GB, NVIDIA 620.73.04, 32 GB RAM, Proton
-Experimental with vkd3d-proton from master), branch `kc/foxhound`,
-2026-11-28:
+Experimental with vkd3d-proton from master), branch `kc/foxhound`
+(foxhound v0.8.1 brought over), 2026-11-29:
 
 | | |
 |---|---|
 | **Boots and plays** | ✅ Loads into the 3D world and stays there until stopped (runs of 6–9 minutes; one of 20 minutes on `kc/nvidia`) |
 | **Looks** | ✅ Most of the scene is drawn with its lighting and materials; by the maintainer's eye already ahead of the other public Linux attempts |
 | **Shaders** | ✅ **2,533 of the 2,534 shaders** the title asked for in a run translate (**99.96 %**); all **2,185** host pipelines made, **none failed** |
-| **What reaches the screen** | ⚠️ Of about 2,440 draws and dispatches a frame, **~69 % are drawn**; ~19 % are ray-tracing work left out on purpose; ~12 % wait for pipelines that are still compiling, or are the one program that does not translate |
-| **Frame rate** | ⚠️ **12–15 fps** in play from 2 minutes in, about 9–10 over the first four minutes with loading (runs 87–116; 2.65 before, run 72). What held frames back was the **wineserver** (runs 70–87); now it is **the card**: a recorded frame takes 56–61 ms on it (the console's: 33). Goal: **60** |
-| **Memory** | ⚠️ 12.3–14.7 GB at most that cannot be reclaimed, title memory read in place (the goal: 12–14 GB, as on a console; runs 85–87). The top 2–3 GB are the driver's allocations in the PC's memory once the card is full |
+| **What reaches the screen** | ⚠️ Of about 5,000 draws and dispatches a frame in play, **~340 are dropped** (the one program that does not translate, `6b82bc7d`, and what reads its output) and **~600** ray-tracing dispatches are left out on purpose (run 122) |
+| **Frame rate** | ⚠️ **14–16 fps** in play from about 150 s in (12.1–12.8 over 120–240 s, runs 113–123), but **1–3 fps for about 90 s before that**: our copies of title memory run at ~100 MB/s there with the card idle (CPU side, Linux-specific, being profiled). In play the **card** is the limit: a recorded frame takes 56–61 ms on it at full resolution (the console's: 33). Goal: **60** |
+| **Memory** | ⚠️ 12.1–13.5 GB at most that cannot be reclaimed, title memory read in place (the goal: 12–14 GB, as on a console). About 1 run in 4 adds 2–4 GB of the driver's allocations in the PC's memory once the card is full (run 122: stopped by the 16.8 GB guard) |
+| **Driver** | ⚠️ NVIDIA 620.73.04 can **crash the desktop or the kernel** during a run (runs 26 and 124: a reboot): see [Known problems](#where-it-stands-in-detail) |
 | **Overlay** | ✅ A numbers panel (`VICTORY_PANEL=1` or F3): frame rate, frame-time and FPS graphs, every core, the card, VRAM and RAM, a frame's work, and a tape of the shaders and pipelines being made |
 | **Builds on Linux** | ✅ `victory.exe` cross-builds (gnullvm); unit tests run under Proton's Wine |
 
-Upstream: this fork's DXC fallback for Wine and its Linux notes are pull
-requests to trustno1's tree
-([#925](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/925),
-[#926](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/926)).
+Upstream:
+- **The memory work** (title memory in place over the page pool, soft
+  writes, the write-watch and lock fixes: 12–13 GB at copies' speed under
+  Proton, against 15.4–16.6 GB as copies) is a pull request to both trees
+  this fork builds on:
+  [trustno1-coder/VIctory-NVIDIA#2776](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/2776)
+  and [readmet3xt-lab/foxhound#51](https://github.com/readmet3xt-lab/foxhound/pull/51).
+  All of it is off unless switched on.
+- The DXC fallback for Wine and the Linux notes are merged in trustno1's tree
+  ([#925](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/925),
+  [#926](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/926)).
+- [Upstream VIctory](https://github.com/Marvisak/VIctory) has none of the
+  code the memory work extends (`inplace.rs`, `port.rs`, soft views, and
+  trustno1's and foxhound's larger `shadow.rs`, `watch.rs` and `xmem.rs`),
+  so it cannot go there as a pull request of this fork's own changes.
 
 Every number here comes from a recorded run; each run is in
 [docs/kc-linux-status.md](https://github.com/kc01-8/VIctoryNVIDIALINUX/blob/kc/foxhound/docs/kc-linux-status.md)
-(runs 33–44) and in `kc/nvidia`'s
+(runs 33–124) and in `kc/nvidia`'s
 [status doc](https://github.com/kc01-8/VIctoryNVIDIALINUX/blob/kc/nvidia/docs/kc-linux-status.md)
 (runs 3–32).
 
@@ -66,7 +78,7 @@ Every number here comes from a recorded run; each run is in
 
 | Branch | What it is |
 |---|---|
-| [`kc/foxhound`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/foxhound) | **The main work.** trustno1's tree (foxhound base), the fastest VIctory tree on NVIDIA under Windows, with this fork's Linux work on it |
+| [`kc/foxhound`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/foxhound) | **The main work.** foxhound's tree (v0.8.1, itself from trustno1's), with this fork's Linux work on it |
 | [`kc/nvidia`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/nvidia) | The first line: hyphennn's NVIDIA fork with the same Linux work, and the history of runs 3–32 |
 | [`kc/linux`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/linux) | The Linux work on top of upstream VIctory |
 | [`kc/hlsl-probe`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/hlsl-probe) | `kc/linux` plus the HLSL helper test |
@@ -92,6 +104,9 @@ days** (2026-11-26 to 2026-11-27) and 44 recorded runs.
 | 11-28 | runs 57–69 | A timeline of where each frame waits; the waits on our own locks and on Wine's address-space calls shortened one by one | The waits moved, the frame rate did not (4.4 fps over the same stretch) |
 | 11-28 | runs 70–78 | `perf` of the process and of the wineserver; maps and unmaps counted; the windows over the page pool limited to cells that do not churn | **Found what holds frames back**: the wineserver walks the process's ~90,000 views for every map and unmap, 90 % of a core, and the process waits behind it (1.2 of 16 cores busy). **2.65 → 4.94 fps** at 11.9 GB; 10.0 fps with no windows at 15.4 GB. Lower resolution changes nothing |
 | 11-28 | runs 79–87 | trustno1's mouse and keyboard and foxhound 0.2.0-pre.5 brought over (three of its defaults off here); the title's views kept in the runtime's books; what shaders wrote put into their pages | **The wineserver from 88 % of a core to 3 %**: **14.6–15.6 fps** in play from 2 minutes in, 10.1 over the first four minutes, at 12.3–14.7 GB |
+| 11-28 – 11-29 | runs 88–116 | the card as the frames' chain; a deadlock between the guards and the runtime's lock fixed; vkd3d-proton's budget lock unlocked twice, fixed in a local build; a hang watcher that dumps every thread without the loader lock | 12–15 fps in play; the occasional whole-process stop (3 in about 30 runs) not explained yet |
+| 11-29 | runs 117–121, replay | the frame recorder and `victory replay` working under vkd3d-proton | **a frame costs 56–61 ms on the card**, spread over 1,082 pipelines; our own passes under 2 ms; barriers not the cost |
+| 11-29 | runs 122–124 | foxhound v0.8 and v0.8.1 brought over; the memory work sent upstream (trustno1 #2776, foxhound #51) | no change in fps (12.76 over 120–240 s); **the slow minutes found**: 1–3 fps for ~90 s while our copies of title memory run at ~100 MB/s; run 124 crashed the NVIDIA driver (a reboot) |
 
 ## What this fork adds for Linux
 
@@ -118,20 +133,29 @@ All of it is in `kc/foxhound`, each with its own commit and measurements.
 - **The title borderless at the screen's size** (`VICTORY_FULLSCREEN=1` in the profile), so the picture is shown pixel for pixel.
 - **A numbers panel** (`VICTORY_PANEL=1`, F3): drawn on the CPU in the system's own fonts through GDI (no font ships with it), copied onto the picture. Under Wine its RAM is the process's own proportional anonymous and shared memory from Linux (`/proc/<pid>/smaps_rollup`; `Z:\proc\self` is the wineserver's).
 - **Pipelines compiled once.** NVIDIA's cache only answers for a pipeline whose static samplers sit where they sat before; hyphennn's kept order (`pipeline/sampler_order.rs`, picked from fxceless/victory-fork) makes them, and a second start has every pipeline made within 90 seconds.
+- **Soft writes** (`VICTORY_SOFT_VIEWS=1`, the profile's): foxhound keeps the title's views in the runtime's books; what shaders wrote now goes into such a view's pages through its section instead of making the view real. With the title's mapping calls kept there too, the wineserver went from 88 % of a core to 3 % (runs 85–87). Sent upstream with the in-place work (trustno1 #2776, foxhound #51).
+- **The write watch not asked about views** of the title's pages, nor again about a range it refused, and windows made with no lock on their table: each a wait under Wine's address-space lock taken out.
+- **The frame recorder and `victory replay` under vkd3d-proton** ([docs/replay.md](docs/replay.md)): one frame's work timed on the card, translator changes tried on it in seconds.
+- **A hang watcher.** When frames stop for 20 s, every thread's place goes to the crash log, read without the loader's lock (`dump_stacks_raw`).
+- **vkd3d-proton's budget lock unlocked twice**: a one-line fix for a local build (see [What you need](#what-you-need)).
 - **No downloads.** trustno1's launcher fetched DLSS, FSR, the Direct3D 12 runtime and a mod; here those commands say where to put the files and stop.
 
 ## Where it stands, in detail
 
-**Shaders and pipelines (run 44).**
+**Shaders and pipelines (run 44; what is dropped now: run 122).**
 - The title knows about 19,100 shaders in 89,000 pipelines.
 - Of those it used in a 7-minute run, 2,533 shaders translated and 1 did not. 2,185 host pipelines were made, and none failed.
 - What a frame still leaves out:
   - **Ray tracing** (about 450–570 dispatches a frame). This tree leaves it out unless its structure builder is on (`VICTORY_BVH_BUILDER=1`, called slow and broken on this base by trustno1), and draws an ambient stand-in for the light.
   - **Pipelines still compiling** (about 300 draws a frame, 3–5 minutes in). See [next](#whats-next).
-  - **One compute program**, `6b82bc7d22016cb5`: the triangle clip's meshlet collect, groups of 1,024. It has no 32-lane form yet, so its 58–65 indirect dispatches a frame are dropped.
+  - **One compute program**, `6b82bc7d22016cb5`: the triangle clip's meshlet collect, groups of 1,024. It has no 32-lane form yet ("no wave32 lowering"), so its dispatches are dropped, and with what reads its output that is **~340 of 5,000 draws and dispatches a frame** in play (run 122). trustno1's newer translator lowers more such programs (a wave-wide form, `VICTORY_WAVE_FOLDED`): the first thing to try.
   - **The title's upscaler's precompiled pipelines**, through device method `0x218`, `DeserializeComputePipelineStateX`. No tree implements it, so the title goes without them.
 
-**Where a frame goes.** The card is 28–39 % busy, so the frame is the CPU's. `perf` over 20 seconds of play (run 44):
+**Where a frame goes now (runs 113–123).** Two different stretches:
+- **About 55 s to 150 s in: 1–3 fps, the CPU.** The frame line's "preparing" is 300–1,000 ms, almost all of it our copies of title memory, 40–110 MB a frame at about **100 MB/s**, with the card idle ("0.0 on the GPU"). After it, the same copies run at about 1 GB/s. Most likely they wait on Wine's one lock for the address space (page protection, write-watch questions and faults all take it); not profiled yet (run 124's profile was lost to the driver crash).
+- **From about 150 s: 14–16 fps, the card.** A recorded frame takes 56–61 ms on it at 1440p with no upscaling. Others' 20+ fps are on Windows with DLSS (foxhound's figures: a 4070 SUPER at DLSS Quality).
+
+**Where a frame went in run 44** (before the shader cache): the card 28–39 % busy, the frame the CPU's. `perf` over 20 seconds of play:
 
 | Share of samples | Where |
 |---|---|
@@ -150,7 +174,7 @@ The prefix's shader cache is empty: compiled pipelines are not reused from one r
 - The card's memory is full in play (9.3–10.3 GB of its 10.3 GB budget), so the copies cannot move there.
 
 **Known problems.**
-- **NVIDIA's 620 drivers can freeze the desktop.** After `NVRM: intermapRegisterDmaMapping: Failed to insert new mapping node` (`journalctl -k`), the driver can loop holding its lock when a process exits ([open-gpu-kernel-modules#1540](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1540), fix in [#1542](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1542)). Other Proton games hit it too. Low memory and many buffers made and freed make it likelier.
+- **NVIDIA's 620 drivers can freeze the desktop or crash the kernel.** After `NVRM: intermapRegisterDmaMapping: Failed to insert new mapping node` (`journalctl -k`), the driver can loop holding its lock when a process exits (run 26), or fault and dereference a NULL pointer in `btreeUnlink` mid-run, which needs a reboot (run 124: 30 such lines in 5 s, then Xid 31) ([open-gpu-kernel-modules#1540](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1540), fix in [#1542](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1542)). Every run here logs 1–3 such lines; a burst is what kills it. Other Proton games hit it too. Low memory and many buffers made and freed make it likelier. **Save your work before a run.**
 - **The built-in sampling profiler crashes the title under Wine** (`VICTORY_PROFILE`): it suspends the title's threads to read their stacks. Use `perf`.
 - **On `kc/nvidia`, the title stopped after 10–17 minutes** with an object pool full, while its opening scene was still streaming.
 
@@ -162,46 +186,47 @@ the log's 10-second "views mapped and unmapped" line and the frame rate over
 one stretch of the run (`fpsavg.py --skip 60 --until 240`: every run passes
 the same scenes at the same times), within 12–14 GB.
 
-1. **The card's time for the title's shaders.** With the wineserver at 3 %
-   the card is the frame's chain (runs 88–90): a recorded frame costs 56–61
-   ms on it (the console's: 33), spread over 1,082 pipelines, with no one
-   above 1.3 ms; our own passes take under 2 ms ([docs/replay.md](docs/replay.md),
-   which now runs under Proton). Translator changes can be tried on the
-   recorded frame in seconds (`victory replay --retranslate`, `--shaders`):
-   the 64-lane programs on 32-lane waves, spills, shared memory.
-2. **An occasional stop.** 3 runs in about 30 stood still 76–145 s in, the
+1. **The slow minutes: copies of title memory at ~100 MB/s.** From about
+   55 s to 150 s every run is at 1–3 fps with the card idle, our copies
+   taking 300–1,000 ms a frame (runs 113–123). Profile that stretch
+   (`perf` of the process and the wineserver around 70–100 s, and a
+   `VICTORY_TIMELINE` of the frames' chains) to find what each copied range
+   waits on: Wine's address-space lock (page protection, write-watch
+   questions, faults) is the suspect. On Windows the same copies are fast.
+2. **The one program that does not translate**, `6b82bc7d22016cb5`, and
+   the ~340 draws a frame that go with it. trustno1's translator is about
+   27,000 lines ahead of this tree's (a wave-wide form for 64-lane programs
+   no other form lowers on 32-lane hosts, `VICTORY_WAVE_FOLDED`, DXIL folds
+   and loop-invariant motion): try it on the recorded frame with
+   `victory replay --retranslate` and `--compare --shaders-b`, for the
+   program and for the card's time.
+3. **The card's time for the title's shaders.** In play the card is the
+   frame's chain: 56–61 ms a frame (the console's: 33), spread over 1,082
+   pipelines, none above 1.3 ms; our own passes under 2 ms
+   ([docs/replay.md](docs/replay.md), which runs under Proton). The same
+   replay test as item 2 measures any translator change.
+4. **DLSS, with the user's own NVIDIA files.** Streamline's `sl.dlss.dll`
+   and NVIDIA's `nvngx_dlss.dll` (not in this repository) give DLSS
+   upscaling on the Series X start, and with it AMD's FSR 3 frame
+   generation on RTX 30 cards (DLSS frame generation does not run on them).
+   Fewer pixels for the card, which item 3 says is the limit in play.
+5. **Memory once the card is full.** About 1 run in 4, the driver puts 2–4
+   GB of allocations in the PC's memory when the card has no room (counted
+   as the kernel's in `mem-cg.csv`; run 122 reached the 16.8 GB guard).
+   Keep the card under its budget.
+6. **The driver's mapping failures.** Every run logs 1–3 `Failed to insert
+   new mapping node`; a burst crashed the driver (run 124). Fewer buffers
+   and views made and freed lower the odds.
+7. **An occasional stop.** 3 runs in about 30 stood still 76–145 s in, the
    whole process; vkd3d-proton's lock fix did not end it. When frames stop,
    every thread's place goes to `crashes.log` (`dump_stacks_raw`).
-3. **Memory once the card is full.** The driver puts allocations in the
-   PC's memory when the card has no room, 2–3 GB by 4 minutes (counted as
-   the kernel's in `mem-cg.csv`): keep the card under its budget, or the
-   texture line lower (`VICTORY_TEXTURE_ROOM_PERCENT`).
-4. **Fewer requests for the windows over the page pool.** A window is
-   remade whole when the title remaps one page under it; cells let go 4
-   times get copies. Next: smaller windows, or remade only when the card
-   next reads them.
-5. **The page pool through the card's page tables (a probe first).** The
-   console's card reads the same 64 KiB pages as its CPU, and D3D12's tiles
-   are 64 KiB too: a few large heaps over the pool, imported once, and
-   reserved buffers whose tiles follow the title's mappings
-   (`UpdateTileMappings`) would need no host view at all.
-6. **DLSS and FSR 3 frame generation, with the user's own NVIDIA files.**
-   Streamline's `sl.dlss.dll` and NVIDIA's `nvngx_dlss.dll` (NVIDIA's
-   Streamline SDK; not in this repository) give DLSS upscaling on the
-   Series X start, and with it AMD's FSR 3 frame generation on RTX 30 cards
-   (DLSS frame generation does not run on them). It doubles the frames
-   shown, not the frames made.
-7. **The Series S start**, still not measured (run 78 passed its switch to
+8. **The Series S start**, still not measured (run 78 passed its switch to
    the title).
-8. **The title's own frame loop.** Its main thread spins in a yield loop
-   (run 70) and, in some stretches, in a lookup of its pools' object handles
-   until another thread adds one (`VICTORY_HANDLE_TABLE=1`). Profile again
-   once the wineserver is not the limit.
-9. **Write tracking without guards where Wine can keep a write watch**
-   (`crates/victory-gpu/src/watch.rs`, `xmem.rs`): Proton keeps write watches
-   with userfaultfd and `PAGEMAP_SCAN`, no faults and no protection changes.
-10. **Ray tracing**, with `VICTORY_BVH_BUILDER=1` as the starting point; **the
-   meshlet program** (`VICTORY_WAVE_WHY=1`, `crates/victory-shader/src/emit/lower.rs`);
+9. **Fewer requests for the windows over the page pool**, and **the page
+   pool through the card's page tables** (a probe first: D3D12's tiles are
+   64 KiB, as the console's pages; reserved buffers whose tiles follow the
+   title's mappings would need no host view).
+10. **Ray tracing** (`VICTORY_BVH_BUILDER=1` as the starting point) and
    **device method `0x218`**, precompiled native modules
    ([JMAN730's tree](https://github.com/JMAN730/victory) parses their pieces).
 
@@ -366,7 +391,9 @@ projects below.
   history kept. Their own credits are in
   [docs/README-trustno1.md](https://github.com/kc01-8/VIctoryNVIDIALINUX/blob/kc/foxhound/docs/README-trustno1.md).
 - **[foxhound](https://github.com/readmet3xt-lab/foxhound)** by
-  readmet3xt-lab: the base of trustno1's tree.
+  readmet3xt-lab and its contributors (0.2.0-pre.5, v0.8 and v0.8.1 brought
+  over here: JokerAttack, edsuuu, MrEjecutor, Dilim0n, Jineggegg, tv7,
+  Ingenioeren, Belobug, openragee, and the VIctory-NVIDIA authors it ports).
 - **hyphennn ([fxceless/victory-fork](https://github.com/fxceless/victory-fork))**
   and that fork's contributors: the NVIDIA work foxhound built on, and the
   base of `kc/nvidia`.
