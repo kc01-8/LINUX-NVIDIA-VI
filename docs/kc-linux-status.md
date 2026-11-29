@@ -2,7 +2,8 @@
 
 trustno1-coder/VIctory-NVIDIA (foxhound base) under Proton on one PC:
 RTX 3080 Ti (12 GB, driver 620.73.04), 32 GB RAM, Proton Experimental
-2026-11-12 with vkd3d-proton built from master (`71cae091`), `scripts/kc-run.sh
+2026-11-12 with vkd3d-proton built from master (`71cae091`; from run 105 with
+the budget lock fix the README describes, `b70885a5`), `scripts/kc-run.sh
 --profile linux-foxhound --mem-max 18G --watchdog`, diagnostics build, Enter
 pressed once 18 s in. The runs before these, on hyphennn's tree, are in
 `docs/kc-linux-status.md` of `kc/nvidia` (runs 3–32).
@@ -72,6 +73,8 @@ pressed once 18 s in. The runs before these, on hyphennn's tree, are in
 | 97–101 | every thread's stack at 100, 150 and 200 s (`VICTORY_STACKS`, diagnostics builds) | no stop in four runs (6.0–9.5 fps); in run 101 the second dump crashed in the system's unwinder. Since: the stacks go to the crash log, and only once frames have stopped for 20 s (every build, `VICTORY_HANG_STACKS=0` off) |
 | 102–104 | the texture line at 78 % of the card's budget (85 % when unset) | one of three runs still had 2.6 GB of the driver's allocations in the PC's memory; 12.66–13.83 fps over 120–240 s. Unset again |
 | — | Proton's log of every run since run 69 | **vkd3d-proton unlocks its memory budget lock twice**: `RtlReleaseSRWLockExclusive Lock … is not owned exclusive!` 60–1,400 times a run, about two for each allocation that falls back to the PC's memory. In `vkd3d_try_allocate_device_memory` the loop over memory types releases `budget_lock` when a budgeted ReBAR type fails or is over budget, and the accounting after it unlocked again when that type was the last one tried. Wine clears the owner anyway, so another thread can be inside with it and waiters can miss their wakeup: the stops of runs 91 and 95 came right as the full card made allocations fall back. Fixed in a local build of vkd3d-proton (71cae091 plus one commit, b70885a5) |
+| 105–112 | that build of vkd3d-proton (`--vkd3d …/b70885a5`) | no lock unlocked twice in any run (77–96 allocations fell back to the PC's memory); **run 106 stood still 145 s in all the same**, and the hang watcher's unwound dump never came (unwinding asks the loader, whose lock a stuck thread may hold). Since: a raw dump that asks the loader for nothing (`dump_stacks_raw`). No stop in runs 107–112; 11.75–13.89 fps over 120–240 s |
+| 113–116 | 71cae091 without the fix: the old build, then rebuilt with this toolchain | 13.80 and 14.20 fps over 120–240 s with the old build; 13.74 and 11.73 (with 4 GB of the driver's allocations) rebuilt: the fix is not what the frames went by, the runs differ by about a frame a second whatever the build |
 
 **The wineserver (runs 70–78).** What bounds the frame rate under Proton is
 the wineserver, one thread for the whole prefix. Every `MapViewOfFile3` and
