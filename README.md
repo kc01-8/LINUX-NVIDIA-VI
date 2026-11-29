@@ -137,7 +137,7 @@ All of it is in `kc/foxhound`, each with its own commit and measurements.
 - **The write watch not asked about views** of the title's pages, nor again about a range it refused, and windows made with no lock on their table: each a wait under Wine's address-space lock taken out.
 - **The frame recorder and `victory replay` under vkd3d-proton** ([docs/replay.md](docs/replay.md)): one frame's work timed on the card, translator changes tried on it in seconds.
 - **A hang watcher.** When frames stop for 20 s, every thread's place goes to the crash log, read without the loader's lock (`dump_stacks_raw`).
-- **vkd3d-proton's budget lock unlocked twice**: a one-line fix for a local build (see [What you need](#what-you-need)).
+- **vkd3d-proton's budget lock unlocked twice**: a one-line fix for a local build (see [What you need](#what-you-need)), reported as [vkd3d-proton#3542](https://github.com/HansKristian-Work/vkd3d-proton/issues/3542).
 - **No downloads.** trustno1's launcher fetched DLSS, FSR, the Direct3D 12 runtime and a mod; here those commands say where to put the files and stop.
 
 ## Where it stands, in detail
@@ -262,7 +262,10 @@ the same scenes at the same times), within 12–14 GB.
   Master as of `71cae091` unlocks its memory budget lock twice when an
   allocation falls back to the PC's memory, which a full card makes it do
   60–350 times a run (`RtlReleaseSRWLockExclusive Lock … is not owned
-  exclusive!` in Proton's log), and the process can stand still after it.
+  exclusive!` in Proton's log); another thread can then be inside the
+  budget accounting with it. (The occasional stop described below happened
+  with the fix too.) Reported upstream as
+  [vkd3d-proton#3542](https://github.com/HansKristian-Work/vkd3d-proton/issues/3542).
   Before building, change one line in `libs/vkd3d/memory.c`, in the
   accounting after the loop over memory types of
   `vkd3d_try_allocate_device_memory`:
