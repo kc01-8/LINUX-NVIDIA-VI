@@ -218,6 +218,23 @@ pub(crate) fn name_of(thread: HANDLE) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// The raw dump of a process with a thread blocked on a lock another
+    /// holds: it comes back, and the modules hold the test's own code.
+    #[test]
+    fn a_raw_dump_comes_back_with_a_thread_blocked_on_a_lock() {
+        let lock = std::sync::Arc::new(std::sync::Mutex::new(()));
+        let held = lock.lock().unwrap();
+        let other = lock.clone();
+        let waiting = std::thread::spawn(move || drop(other.lock()));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        let modules = super::modules_now();
+        let here = a_raw_dump_comes_back_with_a_thread_blocked_on_a_lock as usize;
+        assert!(modules.iter().any(|m| here >= m.0 && here < m.0 + m.1), "the test's own image is listed");
+        super::dump_stacks_raw(&modules);
+        drop(held);
+        waiting.join().unwrap();
+    }
+
     use super::*;
 
     #[test]
@@ -263,4 +280,113 @@ mod tests {
         assert_eq!(secs("30, 5,x,-2,inf,NaN,1e20"), [0.0, 5.0, 30.0]);
         assert!(schedule("").is_empty());
     }
+}
+
+/// The process's modules: `(base, bytes, name)`, for [`dump_stacks_raw`].
+/// Asking for them takes the loader's lock: taken while nothing is stuck.
+pub fn modules_now() -> Vec<(usize, usize, String)> {
+    use windows_sys::Win32::Foundation::HMODULE;
+    use windows_sys::Win32::System::ProcessStatus::{
+        K32EnumProcessModules, K32GetModuleBaseNameW, K32GetModuleInformation, MODULEINFO,
+    };
+    use windows_sys::Win32::System::Threading::GetCurrentProcess;
+    let mut handles: Vec<HMODULE> = vec![std::ptr::null_mut(); 2048];
+    let mut needed = 0u32;
+    // SAFETY: room for `handles.len()` module handles; a pseudo handle.
+    let process = unsafe { GetCurrentProcess() };
+    // SAFETY: as above.
+    let listed = unsafe {
+        K32EnumProcessModules(process, handles.as_mut_ptr(), (handles.len() * size_of::<HMODULE>()) as u32, &mut needed)
+    };
+    if listed == 0 {
+        return Vec::new();
+    }
+    let count = (needed as usize / size_of::<HMODULE>()).min(handles.len());
+    let mut modules = Vec::with_capacity(count);
+    for &module in &handles[..count] {
+        // SAFETY: zeroed is a valid MODULEINFO; a module of this process.
+        let mut info: MODULEINFO = unsafe { std::mem::zeroed() };
+        // SAFETY: as above.
+        if unsafe { K32GetModuleInformation(process, module, &mut info, size_of::<MODULEINFO>() as u32) } == 0 {
+            continue;
+        }
+        let mut name = [0u16; 260];
+        // SAFETY: a buffer of that many characters.
+        let n = unsafe { K32GetModuleBaseNameW(process, module, name.as_mut_ptr(), name.len() as u32) } as usize;
+        modules.push((info.lpBaseOfDll as usize, info.SizeOfImage as usize, String::from_utf16_lossy(&name[..n.min(name.len())])));
+    }
+    modules
+}
+
+/// Every other thread's place, for a process that stands still: its
+/// instruction pointer and the words of its stack that point into a module
+/// of `modules` ([`modules_now`]), most of them return addresses, nearest
+/// first. Unlike [`dump_stacks`] it asks the loader for nothing (finding a
+/// function's unwind data takes the loader's lock, which a stuck thread may
+/// hold: run 106's dump never came). Each thread is suspended only while its
+/// context and up to 32 KiB of its stack are copied into buffers allocated
+/// before; the text is made once all run again, and goes to the crash log.
+pub fn dump_stacks_raw(modules: &[(usize, usize, String)]) {
+    use std::fmt::Write;
+    const WORDS: usize = 4096;
+    const SHOWN: usize = 32;
+    let ids = other_threads();
+    let mut taken: Vec<(u32, [u64; 2], Vec<u64>)> = ids.iter().map(|&id| (id, [0; 2], Vec::with_capacity(WORDS))).collect();
+    for (id, place, words) in taken.iter_mut() {
+        // SAFETY: opens a thread of our own process.
+        let thread = unsafe { OpenThread(THREAD_SUSPEND_RESUME | THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, 0, *id) };
+        if thread.is_null() {
+            continue;
+        }
+        let mut info: BasicInfo =
+            BasicInfo { exit_status: 0, teb: std::ptr::null(), client_id: [0; 2], affinity: 0, priority: 0, base_priority: 0 };
+        // SAFETY: a thread of this process that is not this one; until the
+        // resume, nothing allocates or takes a lock the thread could hold.
+        unsafe {
+            if SuspendThread(thread) != u32::MAX {
+                let status = NtQueryInformationThread(
+                    thread,
+                    ThreadBasicInformation,
+                    (&raw mut info).cast(),
+                    size_of::<BasicInfo>() as u32,
+                    std::ptr::null_mut(),
+                );
+                let mut context = Aligned(std::mem::zeroed());
+                context.0.ContextFlags = CONTEXT_FULL_AMD64;
+                if status == 0 && !info.teb.is_null() && GetThreadContext(thread, &mut context.0) != 0 {
+                    // The NT_TIB: the stack's base at +8, its limit at +0x10.
+                    let (high, low) = (info.teb.add(1).read(), info.teb.add(2).read());
+                    let rsp = context.0.Rsp as usize;
+                    *place = [context.0.Rip, context.0.Rsp];
+                    if rsp >= low && rsp < high {
+                        let n = ((high - rsp) / 8).min(WORDS);
+                        std::ptr::copy_nonoverlapping(rsp as *const u64, words.as_mut_ptr(), n);
+                        words.set_len(n);
+                    }
+                }
+                ResumeThread(thread);
+            }
+            CloseHandle(thread);
+        }
+    }
+    let at = |address: u64| {
+        let a = address as usize;
+        modules.iter().find(|m| a >= m.0 && a < m.0 + m.1).map(|m| format!("{}+{:#x}", m.2, a - m.0))
+    };
+    let mut text = format!("VIctory: raw stacks of {} threads (each: where it is, then the words of its stack in a module)\n", taken.len());
+    for (id, [rip, rsp], words) in &taken {
+        // SAFETY: opens a thread of our own process, running again.
+        let thread = unsafe { OpenThread(THREAD_QUERY_INFORMATION, 0, *id) };
+        let name = if thread.is_null() { String::new() } else { name_of(thread) };
+        if !thread.is_null() {
+            // SAFETY: we opened it.
+            unsafe { CloseHandle(thread) };
+        }
+        let _ = writeln!(text, "  thread {id} \"{name}\" at {} (rsp {rsp:#x})", at(*rip).unwrap_or_else(|| format!("{rip:#x}")));
+        for (i, (k, word)) in words.iter().enumerate().filter_map(|(k, &w)| at(w).map(|m| (k, m))).take(SHOWN).enumerate() {
+            let _ = writeln!(text, "    #{i:<2} +{:#06x} {word}", k * 8);
+        }
+    }
+    eprint!("{text}");
+    crate::crash::append_to_log(&text);
 }

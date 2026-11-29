@@ -383,7 +383,7 @@ pub fn run(
     Ok(())
 }
 
-/// Every thread's stack into the crash log once frames stop: none presented
+/// Every thread's place into the crash log once frames stop: none presented
 /// for 20 s after the first 100, and again 20 s later
 /// (`VICTORY_HANG_STACKS=0`: not). Under Wine a debugger cannot attach to
 /// the title's process (Yama's `ptrace_scope` 1), and twice in sixteen runs
@@ -397,17 +397,24 @@ fn stacks_when_frames_stop() {
         const STILL: std::time::Duration = std::time::Duration::from_secs(20);
         let (mut seen, mut since) = (0, std::time::Instant::now());
         let mut dumps = 0;
+        // (The modules, asked for while frames go on: a stuck thread may hold
+        // the loader's lock. Run 106's unwound dump never came.)
+        let mut modules = victory_loader::modules_now();
+        let mut listed = std::time::Instant::now();
         loop {
             std::thread::sleep(std::time::Duration::from_secs(2));
             let now = victory_hle::presents();
             if now != seen {
                 (seen, since) = (now, std::time::Instant::now());
+                if listed.elapsed() > std::time::Duration::from_secs(30) {
+                    (modules, listed) = (victory_loader::modules_now(), std::time::Instant::now());
+                }
                 continue;
             }
             if seen < 100 || since.elapsed() < STILL {
                 continue;
             }
-            victory_loader::dump_stacks();
+            victory_loader::dump_stacks_raw(&modules);
             dumps += 1;
             if dumps == 2 {
                 return;
