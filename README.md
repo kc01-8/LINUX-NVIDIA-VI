@@ -46,8 +46,8 @@ Experimental with vkd3d-proton from master), branch `kc/foxhound`
 | **Looks** | ✅ Beside a 1440p Xbox capture of the same moment: the same geometry, materials, hair, glass and scenery. ⚠️ Rooms are lit evenly and cooler where the console's are darker and warmer: its ray-traced indirect light is an estimate here (run 130) |
 | **Shaders** | ✅ **Every shader the title asks for translates** (runs 125–130: none refused). The last one, the meshlet collect `6b82bc7d`, runs through trustno1's wave64 fold, placed where trustno1's fork places it (37 other programs folded, at 0.6 GB of memory) |
 | **What reaches the screen** | ⚠️ Of about 4,800 draws and dispatches a frame in play, **~970 are ray tracing, off on purpose**: ~340 stages of its structure builder and ~630 passes that shade its hits. Nothing else is dropped |
-| **Frame rate** | ⚠️ **15.5 fps in play with DLSS** (performance, runs 129–130; 14.3 without), the card 3–10 ms of a frame: the CPU is the limit now. **1–3 fps for about 90 s before that** on stock Proton, the wineserver's: Wine's server walks the process's 40,000+ views for every map and unmap (fixed upstream, not yet in Proton). **With that fix in a copy of Proton and the holes known: 9–16 fps there** (run 131). **With AMD FSR 3 frame generation** (the user's own DLLs): 16.7–18.3 fps rendered in play and one generated frame between each two, so about 33–37 shown (run 133). Goal: **60** |
-| **Memory** | ✅ **12.5–14.3 GB with DLSS** (runs 129–130), the goal of 12–14 GB as on a console. ⚠️ Without DLSS the card fills and the driver puts 2–4.5 GB of its allocations in the PC's memory (runs 125 and 127 reached the 16.8 GB guard). ⚠️ Run 131, through the opening several times faster, reached the guard at 125 s with DLSS too (4.8 GB of the driver's) |
+| **Frame rate** | ⚠️ **19.5 fps rendered in play, 21.4 over the first 150 s** on `kc/trustno1` with DLSS performance and vkd3d-proton's older descriptor path (`VKD3D_CONFIG=no_descriptor_heap`, run 158; `kc/foxhound`'s best: 18.2 and 14.9, run 136). **With AMD FSR 3 frame generation** (the user's own DLLs): **35.8–37.4 shown** a second in play, 18.5–18.7 rendered (runs 159 and 161). The CPU is the limit. Goal: **60** |
+| **Memory** | ⚠️ **14.1–16.5 GB** at most on `kc/trustno1` (runs 158–161), above the goal of 12–14 GB as on a console: about 7 GB of the process's own (some 1.5 GB more than `kc/foxhound`'s), 6.7 GB of shared title memory, and 0.5–2.6 GB of the driver's allocations in the PC's memory once the card is full |
 | **Driver** | ⚠️ NVIDIA 620.73.04 can **crash the desktop or the kernel** during a run (runs 26 and 124: a reboot): see [Known problems](#where-it-stands-in-detail) |
 | **Overlay** | ✅ A numbers panel (`VICTORY_PANEL=1` or F3): frame rate, frame-time and FPS graphs, every core, the card, VRAM and RAM, a frame's work, and a tape of the shaders and pipelines being made |
 | **Builds on Linux** | ✅ `victory.exe` cross-builds (gnullvm); unit tests run under Proton's Wine |
@@ -98,7 +98,8 @@ Every number here comes from a recorded run; each run is in
 
 | Branch | What it is |
 |---|---|
-| [`kc/foxhound`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/foxhound) | **The main work.** foxhound's tree (v0.8.1, itself from trustno1's), with this fork's Linux work on it |
+| [`kc/trustno1`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/trustno1) | **The main work from 2026-11-30.** trustno1's latest tree (41adb5516 with #2776), brought in as content on top of `kc/foxhound`'s history (no BCPack tables, no downloaders), with this fork's Linux work on it. Faster than `kc/foxhound` from run 158 on |
+| [`kc/foxhound`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/foxhound) | The main work until 2026-11-30: foxhound's tree (v0.8.1, itself from trustno1's), with this fork's Linux work on it (runs 33–136) |
 | [`kc/nvidia`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/nvidia) | The first line: hyphennn's NVIDIA fork with the same Linux work, and the history of runs 3–32 |
 | [`kc/linux`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/linux) | The Linux work on top of upstream VIctory |
 | [`kc/hlsl-probe`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/hlsl-probe) | `kc/linux` plus the HLSL helper test |
@@ -131,6 +132,7 @@ days** (2026-11-26 to 2026-11-27) and 44 recorded runs.
 | 11-29 | run 131 | Wine's tree of views in a copy of Proton (#384), holes known under stock Wine (dc4cd5d8a), the write-watch fix, the FSR swap chain fix (not in use) | **the slow minutes are gone**: 60–150 s at 9–16 fps (run 130: 1–4), the guards' lock waited for 93–170 ms a frame (400–2,060), questions about holes 20–44 a frame (up to 7,700), the wineserver at about 8 % of a core for twice the requests (57–81 % on the stock server, run 127). **The memory guard stopped it at 125 s**: the driver's allocations in the PC's memory reached 4.8 GB (run 130: 0.1) with the card at its 10.7 GB budget |
 | 11-29 | runs 132–133 | the same with the textures' room at 75 % of the card's budget (`VICTORY_TEXTURE_ROOM_PERCENT=75`, the profile's 85), then with **AMD FSR 3 frame generation** as well (the user's own signed FidelityFX SDK 2.3.0 DLLs; its swap chain at API 3.1.7, 3657952a6) | run 132: the title crashed in its own code at 47 s (a null read, a place no run crashed at before; run 131 passed it with the same exe). **Run 133 played the whole 260 s**: 14.70 fps rendered over 0–150 s (run 130: 5.82), **16.68 over 150–255** (15.49), 18.34 over 120–240; frame generation on for every present from 55 s, when DLSS starts (none failed), so about twice that is shown (one generated frame between each two). At most 14.8 GB (the driver's allocations in the PC's memory 2.4 GB) |
 | 11-30 | runs 134–136 | the frames shown counted at the swap chain (ab1ec18e7); DLSS preset J (a DLSS 4 transformer model) tried; captures in the intro cutscene; `VICTORY_CARD_ROOM_FOR_TARGETS_MB=1536` and `VICTORY_GUARD_HOT=50` | **the black objects in the intro cutscene were textures waiting**: the 3,072 MB kept for render targets stayed at 1.4–2.0 GB through the cutscene, as DLSS's 1280x720 targets never hold half of it, so up to 17,058 textures waited, the oldest 773 frames, showing a gray stand-in (run 135). With 1,536 MB kept (run 136) the oldest waited 64 frames there and what was flat in the captures is textured; **18.18 fps over 150–255 s** (run 135: 16.76), but 16.2 GB at most (3.5 GB of it the driver's). Frame generation measured at the swap chain: 292 frames shown in 10.5 s, 146 of them generated (run 134, stopped by the memory guard at 105 s) |
+| 11-30 | `kc/trustno1`, runs 137–161 | trustno1's latest tree brought in as content; why every start made some 2,500 pipelines again (NVIDIA's cache side files from parallel warm-ups, its size read into 32 bits, warm marks by program path, and vkd3d-proton's descriptor-heap path, on which the static samplers primed at start do not keep their places in the driver's table); `VKD3D_CONFIG=no_descriptor_heap` | **the slow start gone and the best play yet**: 21.4 fps over 0–150 s and 19.5 over 150–255 (run 158), nothing left to make 40 s in; **35.8–37.4 shown a second with FSR 3 frame generation** (runs 159, 161); one NVRM Xid 109 in two frame-generation runs |
 
 ## What this fork adds for Linux
 
@@ -201,6 +203,8 @@ The prefix's shader cache is empty: compiled pipelines are not reused from one r
 - **NVIDIA's 620 drivers can freeze the desktop or crash the kernel.** After `NVRM: intermapRegisterDmaMapping: Failed to insert new mapping node` (`journalctl -k`), the driver can loop holding its lock when a process exits (run 26), or fault and dereference a NULL pointer in `btreeUnlink` mid-run, which needs a reboot (run 124: 30 such lines in 5 s, then Xid 31) ([open-gpu-kernel-modules#1540](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1540), fix in [#1542](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1542)). Every run here logs 1–3 such lines; a burst is what kills it. Other Proton games hit it too. Low memory and many buffers made and freed make it likelier. **Save your work before a run.**
 - **Until dc4cd5d8a no hole of title memory was known under Wine**: Wine's ntdll does not answer the query that tells a placeholder, so the uncommitted blocks of title memory were asked about at every asking, 12,500–13,400 questions a frame, and threads spent 50–95 ms a frame (all of them together) waiting for the guards' lock (run 130). Now the runtime tells the watch of each placeholder it makes, and where the host does not answer, the watch goes by that and by what `VirtualQuery` shows (reserved private memory without access); the log says so once ("those the runtime made are known from its own notes"). The 4 watch tests that failed only under Wine pass on stock Proton (63 of 63 watch and in-place tests). A title run with it is next. trustno1's tree has had the same idea since [ee85549b4](https://github.com/trustno1-coder/VIctory-NVIDIA/commit/ee85549b43c63317851bf6799a9285a3a6f5a4de) (Dominik Fuchs, 11-28: 18.6 → 20.5 fps in the prologue on Proton, RTX 4090), which this tree, from foxhound's, did not carry; ours also asks the host what is at the block now (a view in a placeholder's place, or memory freed, is no hole kept). [ValveSoftware/wine#385](https://github.com/ValveSoftware/wine/pull/385) makes Wine answer the query itself.
 - **The built-in sampling profiler crashes the title under Wine** (`VICTORY_PROFILE`): it suspends the title's threads to read their stacks (runs 101 and 128). `perf stat` reaches the wineserver; `perf record` of the sandboxed processes is refused at `perf_event_paranoid` 2.
+- **An NVRM Xid 109 (CTX SWITCH TIMEOUT)**, once in four runs with `VKD3D_CONFIG=no_descriptor_heap` (run 159, with frame generation, 210 s in; the watchdog stopped it, the desktop stayed up). Another user's report of the same Xid on the same driver came with that switch as well; none in some 150 runs on the descriptor-heap path. Next: keep the descriptor-heap path and give the driver the static samplers in one order by making a pipeline for each before the others.
+- **A rare crash in the title's own code about 47 s in** (runs 132 and 160, twice in some 30 runs, in the same function), with nothing in our log beside it.
 - **An Xid 31 when a run is stopped** (`FAULT_PDE`, the same address from run to run): the card still runs the process's work as it is torn down. Not a fault of the run before it.
 - **An occasional stop** (4 in about 35 runs, 76–145 s in): the whole process still, a title thread in `VirtualProtect` in our guards and others in `VirtualAlloc` for 20 s and more (run 126). The hang watcher now writes every thread's Unix side too (system call, futex and its owner), to name the thread holding Wine's lock.
 - **On `kc/nvidia`, the title stopped after 10–17 minutes** with an object pool full, while its opening scene was still streaming.
@@ -213,28 +217,21 @@ the log's 10-second "views mapped and unmapped" line and the frame rate over
 one stretch of the run (`fpsavg.py --skip 150 --until 255`: every run passes
 the same scenes at the same times), within 12–14 GB.
 
-1. **Memory once the card is full.** With the slow minutes gone (run 131:
-   9–16 fps from 60 to 150 s, with Wine's tree of views from
-   ValveSoftware/wine#384 and the holes known), the run went through the
-   opening several times faster, and the driver put 4.8 GB of its
-   allocations in the PC's memory by 125 s: the memory guard stopped it.
-   With the textures' room at 75 % and FSR 3 frame generation the run
-   played its 260 s at 14.8 GB (run 133), 2.4 GB of it the driver's: still
-   above the goal of 12–14. Next: what of the card the frame generation
-   and the card buffers take, and whether 70 % keeps the driver's out of
-   the PC's memory; a look at the generated frames (frame shots).
-2. **The CPU in play.** Of a 53 ms frame's chain about 20 ms is ours or
-   waits: our faults, page protections and queries of the address space,
-   copies' refreshes, threads waiting for a core. The first lever: under
-   Wine no hole was known, so 12,500–13,400 questions a frame went to Wine
-   and threads waited 50–95 ms a frame for the guards' lock around them
-   (run 130). The watch now knows the runtime's placeholders on stock Proton
-   (dc4cd5d8a); a run with it is next. The title's own work is
-   25–30 ms of it, so 30–40 fps is the most without frame generation.
-3. **Frame generation.** AMD's FSR 3 frame generation (`VICTORY_FSR_FRAMEGEN`
-   path, the user's own `amd_fidelityfx_loader_dx12.dll` and
-   `amd_fidelityfx_framegeneration_dx12.dll`) runs on RTX 30 cards; it
-   doubles what is shown, best from a base of 30 and up.
+1. **The CPU in play.** 19.5 fps rendered (run 158) is 51 ms a frame; 60
+   shown with frame generation needs about 30 rendered, about 33 ms. Of
+   run 136's 46 ms chain the title's own work was 16.7 ms and threads woken
+   but waiting for a core 5.6 ms; across all threads our list calls took
+   107 ms a frame and write faults 89 ms. Next: a timeline of `kc/trustno1`
+   in play (`VICTORY_TIMELINE`, diagnostics build), then the largest of
+   ours one by one.
+2. **Memory.** 14.1–16.5 GB at most (runs 158–161), the goal 12–14: about
+   1.5 GB more of the process's own than `kc/foxhound`, and up to 2.6 GB of
+   the driver's allocations in the PC's memory once the card is full.
+3. **Frame generation without the Xid.** AMD's FSR 3 frame generation
+   (`VICTORY_FSR_FRAMEGEN`, the user's own DLLs) doubles what is shown
+   (35.8–37.4 a second, runs 159 and 161). Run 159 hit an Xid 109 with
+   `no_descriptor_heap`: keep the descriptor-heap path and make the static
+   samplers' places fixed by a pipeline for each, made first.
 4. **The light indoors.** The console's ray-traced indirect light makes
    rooms darker and warmer than the ambient estimate here (run 130 beside a
    capture). Ray tracing (`VICTORY_BVH_BUILDER=1`) costs some 40 ms of the
