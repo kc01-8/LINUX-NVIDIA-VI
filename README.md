@@ -232,6 +232,29 @@ The prefix's shader cache is empty: compiled pipelines are not reused from one r
 
 ## What's next
 
+**The major issues now (2026-11-30, runs 158-179):**
+
+- **The CPU sets the frame rate, not the card.** The card is busy 3-11 ms of
+  a 50-60 ms frame. 60 shown with frame generation needs about 30 rendered;
+  play renders about 19.5 (run 158), 35.8-37.4 shown with FSR 3 frame
+  generation (runs 159 and 161). The largest part of the frame, 25-39 ms, is
+  the title's own threads outside victory's spans, and what they wait on is
+  not known yet.
+- **Too many worker threads for the cores.** Threads woken but waiting for a
+  core cost 3-8 ms a frame: the profile runs 12 list, 8 under and 6 landing
+  workers on 16 hardware threads.
+- **Memory stops runs at the first scene load.** When the card's own use
+  reaches its budget (about 10 GB), vkd3d-proton falls back to the PC's memory
+  ("Memory allocation failed, falling back to system memory" in Proton's log)
+  and the driver maps it in 6 MB pieces: 0.1 to 3.9 GB in 20 s (run 172: 332
+  pieces, 2 GB, at 70 s). It stopped runs 172 and 173 at about 70 s, with the
+  textures' room at 85 % and at 75 %; run 179 kept it to 1.9 GB but still
+  reached the 16.8 GB guard. Command lists are not the cause: a test program
+  shows they take 2 MB pieces, about 0.3 GB in the title.
+- **A new exe slows the next run.** The driver rejects the host pipeline
+  library after a run of another exe or vkd3d-proton setup, and that run saves
+  a nearly empty one. Compare builds only on the second of two runs in a row.
+
 Ranked by what they should give. Each item names where to start. Every
 step is judged by the wineserver's load (`perf stat -p $(pgrep -n wineserver)`),
 the log's 10-second "views mapped and unmapped" line and the frame rate over
@@ -251,7 +274,11 @@ the same scenes at the same times), within 12–14 GB.
    1.5 GB more of the process's own than `kc/foxhound`, and up to 2.9 GB of
    the driver's allocations in the PC's memory once the card is full (the
    memory guard stops about one run in three). Less room for textures and
-   eviction from 80 % kept run 165 at 15.9 GB.
+   eviction from 80 % kept run 165 at 15.9 GB. The spill starts when the card
+   fills at the first scene load (runs 172-173, see above). Next: less on the
+   card at that load (the render targets' reserve, textures, mirrors), counted
+   by vkd3d-proton's fallback warnings and the 6 MB mappings
+   (`/proc/<pid>/maps`, `/dev/nvidiactl`).
 3. **Frame generation without the Xid.** AMD's FSR 3 frame generation
    (`VICTORY_FSR_FRAMEGEN`, the user's own DLLs) doubles what is shown
    (35.8–37.4 a second, runs 159 and 161). Run 159 hit an Xid 109 with
