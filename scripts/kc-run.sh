@@ -15,9 +15,10 @@
 # --watchdog      kill the run on an NVRM Xid, when its processes use no CPU
 #                 for 45 s (a freeze), or when it prints nothing for 300 s
 # --vkd3d DIR     use the d3d12.dll and d3d12core.dll in DIR (a vkd3d-proton
-#                 build) instead of Proton's: the run gets a bin/ folder with
-#                 them beside a hard link (or copy) of victory.exe, and Wine
-#                 loads DLLs from the executable's folder first
+#                 build) instead of Proton's: victory.exe runs from
+#                 ~/.local/share/victory/bin/<DIR's name>/ with them beside it
+#                 (Wine loads DLLs from the executable's folder first), the
+#                 same path every run; the run folder's bin/ keeps a link of it
 #
 # The run folder is ~/.local/share/victory/runs/<UTC>-<sha>-<profile>/:
 # meta.txt, run.log (victory's output), gpu.csv (nvidia-smi dmon), mem.csv
@@ -108,10 +109,18 @@ if [[ -n $vkd3d ]]; then
     # The same default as victory-proton.sh.
     exe=${VICTORY_EXE:-${CARGO_TARGET_DIR:-$root/target}/x86_64-pc-windows-gnullvm/release/victory.exe}
     [[ -f $exe ]] || { echo "no victory.exe at $exe (set VICTORY_EXE)" >&2; exit 1; }
+    # Run from one folder per vkd3d-proton build, the same path every run: `victory warm`
+    # marks what it made under the program's path, so from a new folder each run no mark
+    # ever counted and every warm made everything again. The run folder keeps a link of
+    # the program it ran, for the record.
     mkdir -p -- "$run/bin"
     ln -f -- "$exe" "$run/bin/victory.exe" 2>/dev/null || cp -- "$exe" "$run/bin/victory.exe"
-    cp -- "$vkd3d/d3d12.dll" "$vkd3d/d3d12core.dll" "$run/bin/"
-    export VICTORY_EXE=$run/bin/victory.exe
+    bin=$data_home/victory/bin/$(basename -- "$vkd3d")
+    mkdir -p -- "$bin"
+    rm -f -- "$bin/victory.exe"
+    ln -f -- "$exe" "$bin/victory.exe" 2>/dev/null || cp -- "$exe" "$bin/victory.exe"
+    cp -- "$vkd3d/d3d12.dll" "$vkd3d/d3d12core.dll" "$bin/"
+    export VICTORY_EXE=$bin/victory.exe
 fi
 
 {
