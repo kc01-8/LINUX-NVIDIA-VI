@@ -76,7 +76,27 @@ unsafe impl Sync for Host {}
 /// releases reach the host at once, from its own threads, while the host
 /// runs a submission: freeing there is a GPU page fault on the freed
 /// texture (a device hang).
-static RETIRED: Mutex<std::collections::VecDeque<(u64, Retired)>> = Mutex::new(std::collections::VecDeque::new());
+///
+/// In shards, one picked by each thread for good, all of them drained by
+/// [`bury`]: slot references alone are retired some 40,000 times a frame from
+/// many threads (3.5 million in 5 s, run 136), each a lock of the one queue
+/// it was. A thread taken off its core with the lock held (16 hardware
+/// threads for the title's and some 40 of ours) kept the others waiting: 42
+/// ms a frame of the list calls' time went into waiting for it in run 136's
+/// timeline (`WaitOnAddress`, 52 waits a frame of 0.8 ms).
+static RETIRED: [Mutex<std::collections::VecDeque<(u64, Retired)>>; RETIRED_SHARDS] =
+    [const { Mutex::new(std::collections::VecDeque::new()) }; RETIRED_SHARDS];
+const RETIRED_SHARDS: usize = 16;
+
+/// This thread's shard of [`RETIRED`], locked.
+fn retired_here() -> std::sync::MutexGuard<'static, std::collections::VecDeque<(u64, Retired)>> {
+    use std::sync::atomic::AtomicUsize;
+    static NEXT: AtomicUsize = AtomicUsize::new(0);
+    thread_local! {
+        static SHARD: usize = NEXT.fetch_add(1, Ordering::Relaxed) % RETIRED_SHARDS;
+    }
+    RETIRED[SHARD.with(|s| *s)].lock().unwrap_or_else(|e| e.into_inner())
+}
 /// Submissions started and finished (waited for).
 static STARTED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 static FINISHED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -481,10 +501,7 @@ pub(crate) fn retire<T: 'static>(object: T) {
         return;
     }
     RETIREMENTS[1].fetch_add(1, Ordering::Relaxed);
-    RETIRED
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .push_back((started, Retired::Any(Box::new(object))));
+    retired_here().push_back((started, Retired::Any(Box::new(object))));
 }
 
 /// [`retire`] for a resource.
@@ -497,7 +514,7 @@ pub(crate) fn retire_resource(object: ID3D12Resource) {
         return;
     }
     RETIREMENTS[1].fetch_add(1, Ordering::Relaxed);
-    RETIRED.lock().unwrap_or_else(|e| e.into_inner()).push_back((started, Retired::Resource(object)));
+    retired_here().push_back((started, Retired::Resource(object)));
 }
 
 /// Batched [`retire_resource`]: acquires `RETIRED` once for the whole batch.
@@ -513,7 +530,7 @@ pub(crate) fn retire_resources(mut objects: Vec<ID3D12Resource>) {
         return;
     }
     RETIREMENTS[1].fetch_add(objects.len() as u64, Ordering::Relaxed);
-    let mut retired = RETIRED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut retired = retired_here();
     retired.reserve(objects.len());
     for object in objects.drain(..) {
         retired.push_back((started, Retired::Resource(object)));
@@ -539,14 +556,15 @@ fn bury_lag() -> u64 {
 /// those is dropped a little later than it could be.
 fn bury(finished: u64) {
     let finished = finished.saturating_sub(bury_lag());
-    let done: Vec<(u64, Retired)> = {
-        let mut retired = RETIRED.lock().unwrap_or_else(|e| e.into_inner());
+    let mut done: Vec<(u64, Retired)> = Vec::new();
+    for shard in &RETIRED {
+        let mut retired = shard.lock().unwrap_or_else(|e| e.into_inner());
         let n = retired.iter().take_while(|(at, _)| *at <= finished).count();
-        if n == 0 {
-            return;
-        }
-        retired.drain(..n).collect()
-    };
+        done.extend(retired.drain(..n));
+    }
+    if done.is_empty() {
+        return;
+    }
     // Dropped by a thread of their own (`VICTORY_BURY_ASIDE=0`: here, as
     // before). The caller is the thread that lands flights and tells the
     // title the card is done: in run opt2-tl's timeline its stage "read-backs,
@@ -1254,6 +1272,35 @@ pub(crate) fn warp_adapter() -> windows::core::Result<IDXGIAdapter> {
 
 #[cfg(test)]
 mod tests {
+    /// What many threads retire goes into the shards and is all dropped once
+    /// what it waits for is done: none lost, none dropped twice.
+    #[test]
+    fn retired_from_many_threads_are_all_dropped() {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        static DROPPED: AtomicUsize = AtomicUsize::new(0);
+        struct Counted;
+        impl Drop for Counted {
+            fn drop(&mut self) {
+                DROPPED.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+        const THREADS: usize = 24;
+        const EACH: usize = 500;
+        let threads: Vec<_> = (0..THREADS)
+            .map(|_| std::thread::spawn(|| (0..EACH).for_each(|_| super::retire(Counted))))
+            .collect();
+        threads.into_iter().for_each(|t| t.join().expect("a retiring thread"));
+        // (Past every submission and the lag: everything is due.)
+        super::bury(u64::MAX);
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while DROPPED.load(Ordering::Relaxed) < THREADS * EACH && std::time::Instant::now() < deadline {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        // Dropped on the burying thread: give a double drop a moment to show.
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(DROPPED.load(Ordering::Relaxed), THREADS * EACH);
+    }
+
     /// A list of ours is found by its name, with the debug layer's note or not.
     #[cfg(feature = "diagnostics")]
     #[test]
