@@ -67,11 +67,13 @@ Upstream:
   and query still right.
 - **The memory work** (title memory in place over the page pool, soft
   writes, the write-watch and lock fixes: 12–13 GB at copies' speed under
-  Proton, against 15.4–16.6 GB as copies) is a pull request to both trees
-  this fork builds on:
-  [trustno1-coder/VIctory-NVIDIA#2776](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/2776)
-  and [readmet3xt-lab/foxhound#51](https://github.com/readmet3xt-lab/foxhound/pull/51).
-  All of it is off unless switched on.
+  Proton, against 15.4–16.6 GB as copies) is a pull request to trustno1's
+  tree:
+  [trustno1-coder/VIctory-NVIDIA#2776](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/2776).
+  All of it is off unless switched on. foxhound closed its copy
+  ([readmet3xt-lab/foxhound#51](https://github.com/readmet3xt-lab/foxhound/pull/51)):
+  it gave no gain on Windows there, and they would take it with frame times
+  from two Windows runs, on and off.
 - The DXC fallback for Wine and the Linux notes are merged in trustno1's tree
   ([#925](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/925),
   [#926](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/926)).
