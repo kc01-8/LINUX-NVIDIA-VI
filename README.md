@@ -65,13 +65,21 @@ Upstream:
   With 40,000 views of one section, remapping 40,000 at random takes
   1.9 s instead of 23.3 (map 3.8 → 1.1 s, unmap 6.1 → 0.6 s), every view
   and query still right.
+- **Wine's ntdll** does not answer `MemoryRegionInformationEx`, the query that
+  tells a placeholder from an ordinary reservation, so no hole in title memory
+  is ever known under Wine and every asking asks about each one again. Sent to
+  Valve: [ValveSoftware/wine#385](https://github.com/ValveSoftware/wine/pull/385).
+  With it, Wine's own `ntdll:virtual` tests pass (2,356, the 9 new ones
+  included) and so do the 4 watch tests that failed only under Wine.
 - **The memory work** (title memory in place over the page pool, soft
   writes, the write-watch and lock fixes: 12–13 GB at copies' speed under
-  Proton, against 15.4–16.6 GB as copies) is a pull request to both trees
-  this fork builds on:
-  [trustno1-coder/VIctory-NVIDIA#2776](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/2776)
-  and [readmet3xt-lab/foxhound#51](https://github.com/readmet3xt-lab/foxhound/pull/51).
-  All of it is off unless switched on.
+  Proton, against 15.4–16.6 GB as copies) is a pull request to trustno1's
+  tree:
+  [trustno1-coder/VIctory-NVIDIA#2776](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/2776).
+  All of it is off unless switched on. foxhound closed its copy
+  ([readmet3xt-lab/foxhound#51](https://github.com/readmet3xt-lab/foxhound/pull/51)):
+  it gave no gain on Windows there, and they would take it with frame times
+  from two Windows runs, on and off.
 - The DXC fallback for Wine and the Linux notes are merged in trustno1's tree
   ([#925](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/925),
   [#926](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/926)).
@@ -188,6 +196,7 @@ The prefix's shader cache is empty: compiled pipelines are not reused from one r
 
 **Known problems.**
 - **NVIDIA's 620 drivers can freeze the desktop or crash the kernel.** After `NVRM: intermapRegisterDmaMapping: Failed to insert new mapping node` (`journalctl -k`), the driver can loop holding its lock when a process exits (run 26), or fault and dereference a NULL pointer in `btreeUnlink` mid-run, which needs a reboot (run 124: 30 such lines in 5 s, then Xid 31) ([open-gpu-kernel-modules#1540](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1540), fix in [#1542](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1542)). Every run here logs 1–3 such lines; a burst is what kills it. Other Proton games hit it too. Low memory and many buffers made and freed make it likelier. **Save your work before a run.**
+- **Under Wine no hole of title memory is known** (the log says so once: "the host does not tell placeholders from other reservations"): the uncommitted blocks of title memory are asked about at every asking, 12,500–13,400 questions a frame, and threads spend 50–95 ms a frame (all of them together) waiting for the guards' lock (run 130). Wine's ntdll does not answer the query that tells a placeholder; [ValveSoftware/wine#385](https://github.com/ValveSoftware/wine/pull/385) makes it, and "With Wine's placeholders" below runs with it. The same 4 watch tests fail for it under stock Proton (`what_is_left_alone_is_no_known_hole` and 3 in `many_askers_tests`).
 - **The built-in sampling profiler crashes the title under Wine** (`VICTORY_PROFILE`): it suspends the title's threads to read their stacks (runs 101 and 128). `perf stat` reaches the wineserver; `perf record` of the sandboxed processes is refused at `perf_event_paranoid` 2.
 - **An Xid 31 when a run is stopped** (`FAULT_PDE`, the same address from run to run): the card still runs the process's work as it is torn down. Not a fault of the run before it.
 - **An occasional stop** (4 in about 35 runs, 76–145 s in): the whole process still, a title thread in `VirtualProtect` in our guards and others in `VirtualAlloc` for 20 s and more (run 126). The hang watcher now writes every thread's Unix side too (system call, futex and its owner), to name the thread holding Wine's lock.
@@ -210,7 +219,11 @@ the same scenes at the same times), within 12–14 GB.
    title maps pages there again).
 2. **The CPU in play.** Of a 53 ms frame's chain about 20 ms is ours or
    waits: our faults, page protections and queries of the address space,
-   copies' refreshes, threads waiting for a core. The title's own work is
+   copies' refreshes, threads waiting for a core. The first lever: under
+   Wine no hole is known, so 12,500–13,400 questions a frame go to Wine and
+   threads wait 50–95 ms a frame for the guards' lock around them (run 130).
+   Wine with ValveSoftware/wine#385 (see "With Wine's placeholders" below)
+   ends that; a run with it is next. The title's own work is
    25–30 ms of it, so 30–40 fps is the most without frame generation.
 3. **Frame generation.** AMD's FSR 3 frame generation (`VICTORY_FSR_FRAMEGEN`
    path, the user's own `amd_fidelityfx_loader_dx12.dll` and
@@ -368,6 +381,16 @@ set -a; . profiles/linux-foxhound.env; set +a
   `PROTONPATH=` set to the copy. The server must come from the same Wine
   commit as the Proton, or the client refuses it: protocol 931 for
   11.0-20261123b.
+- **With Wine's placeholders** (the known holes; not yet in any Proton):
+  `ntdll.so` from the same Wine with
+  [ValveSoftware/wine#385](https://github.com/ValveSoftware/wine/pull/385),
+  in a copy of Proton like the server's. With the generated headers made
+  as above and the same configure (add `--without-unwind`), run
+  `scripts/kc-build-ntdll.sh <wine checkout> <build folder> <out folder>`.
+  It builds the library the way Wine's makefiles do, with the install paths
+  Proton's own `ntdll.so` has, and says how to check the result against it.
+  Replace `files/lib/wine/x86_64-unix/ntdll.so` in the copy; both fixes can
+  share one copy.
 - **The numbers panel:** `VICTORY_PANEL=1`, or F3 in play. `VICTORY_PANEL_BLEND=1` blends it with a translucent ground (off by default: two runs with it stopped early).
 - **Faster but heavier:** `VICTORY_INPLACE_VIEWS=0` (page-pool windows as
   copies: the best frame rate so far, 16–17 GB).
