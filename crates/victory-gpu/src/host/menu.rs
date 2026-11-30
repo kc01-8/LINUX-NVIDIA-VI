@@ -1195,7 +1195,7 @@ impl Menu {
             "VICTORY_MENU_FRAMEGEN" => crate::streamline::set_framegen(value.parse().unwrap_or(0)),
             "VICTORY_FPS_LINE" => fps_line_on().store(value != "0", Ordering::Relaxed),
             "VICTORY_PANEL" => super::panel::shown().store(value == "1", Ordering::Relaxed),
-            "VICTORY_ADVISOR" => super::panel::advisor_shown().store(value == "1", Ordering::Relaxed),
+            "VICTORY_ADVISOR" => super::advisor::advisor_shown().store(value == "1", Ordering::Relaxed),
             _ => {}
         }
     }

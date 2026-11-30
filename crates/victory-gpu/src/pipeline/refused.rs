@@ -225,6 +225,7 @@ pub(crate) fn failed(
     error: &windows::core::Error,
     code: &[&[u8]],
 ) {
+    crate::feed::note(crate::feed::Kind::Refused, || crate::feed::shaders(shaders));
     let key = key(shaders);
     let hr = error.code().0 as u32;
     let host = crate::host::host();

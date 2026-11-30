@@ -45,6 +45,7 @@ pub mod descriptor;
 pub mod device;
 #[cfg(windows)]
 mod draw;
+mod feed;
 #[cfg(windows)]
 pub mod dxr;
 pub mod dxgi;

@@ -6348,7 +6348,9 @@ mod card_steps;
 mod fill_wait;
 #[cfg(feature = "diagnostics")]
 pub(crate) mod indirects;
+mod advisor;
 mod font;
+mod hud;
 mod lazy;
 #[cfg(test)]
 mod membench;
@@ -13708,8 +13710,8 @@ struct Presenter {
     /// The numbers panel (F3), in every build.
     panel: panel::Panel,
     /// What the card does for frame generation, for the first seconds.
-    notice: panel::Notice,
-    advisor: panel::Advisor,
+    notice: advisor::Notice,
+    advisor: advisor::Advisor,
     /// The F1 settings menu.
     menu: menu::Menu,
     /// The swap chain lets a frame be shown at once ([`tearing`]): its flags, kept for
@@ -13975,7 +13977,7 @@ impl Meter {
             std::env::var_os("VICTORY_MEMORY_TRACE").is_some_and(|v| v == "1")
         });
         if *TRACE_MEMORY {
-            let (resident, committed) = panel::process_memory();
+            let (resident, committed) = advisor::process_memory();
             tracing::info!(
                 process_resident_mib = resident >> 20,
                 process_commit_mib = committed >> 20,
@@ -14983,10 +14985,12 @@ impl Host {
             crate::streamline::present_returned(called);
             crate::streamline::present_ends(presenting);
             crate::streamline::fsr::presented(&p.swap_chain, frame);
-            showing.next("the frame meter");
+            showing.next("the frame meter: the panel");
             p.panel.frame(p.meter.line_due());
             p.advisor.frame();
+            showing.next("the frame meter: the menu");
             p.menu.frame();
+            showing.next("the frame meter");
             p.meter.frame(p.hwnd, shown.0, retry);
             showing.end();
             #[cfg(feature = "diagnostics")]
@@ -15142,8 +15146,8 @@ impl Host {
                 composer: None,
                 single: None,
                 panel: panel::Panel::new(),
-                notice: panel::Notice::new(),
-                advisor: panel::Advisor::new(),
+                notice: advisor::Notice::new(),
+                advisor: advisor::Advisor::new(),
                 menu: menu::Menu::new(),
                 tearing,
                 presents_tearing: tearing,
