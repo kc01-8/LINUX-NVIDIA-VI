@@ -1724,6 +1724,19 @@ fn placeholder(block: usize) -> bool {
             std::ptr::null_mut(),
         )
     };
+    // Wine (Proton 11, and upstream as of 2026-11) answers neither this class
+    // nor the flags of class 3: no hole is known there, and every asking asks
+    // about each (12,500-13,400 questions a frame, run 130).
+    const STATUS_INVALID_INFO_CLASS: i32 = 0xC000_0003_u32 as i32;
+    if status == STATUS_INVALID_INFO_CLASS {
+        static SAID: std::sync::Once = std::sync::Once::new();
+        SAID.call_once(|| {
+            tracing::warn!(
+                "the host does not tell placeholders from other reservations (MemoryRegionInformationEx; Wine without \
+                 ValveSoftware/wine#385): every hole of title memory is asked about at every asking"
+            );
+        });
+    }
     status >= 0 && region.region_type & PLACEHOLDER_RESERVATION != 0
 }
 
