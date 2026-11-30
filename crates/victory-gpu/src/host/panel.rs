@@ -182,10 +182,14 @@ fn process_memory() -> (u64, u64) {
 }
 
 /// The frame generation line: `per` frames shown for each one rendered.
-fn generated(fps: f64, per: u32) -> String {
-    match per {
-        0 | 1 => "FRAME GEN OFF".to_owned(),
-        per => format!("FRAME GEN {per}X  SHOWN {:.1} FPS", fps * f64::from(per)),
+/// The frame generation line: what the swap chain showed where that is
+/// measured (`shown`: frames shown and generated a second, FSR 3), else the
+/// rendered rate times the frames shown for each.
+fn generated(fps: f64, per: u32, shown: Option<(f64, f64)>) -> String {
+    match (per, shown) {
+        (0 | 1, _) => "FRAME GEN OFF".to_owned(),
+        (_, Some((shown, generated))) => format!("SHOWN {shown:.1} FPS  GENERATED {generated:.1}"),
+        (per, None) => format!("FRAME GEN {per}X  SHOWN {:.1} FPS", fps * f64::from(per)),
     }
 }
 
@@ -199,7 +203,7 @@ fn text(c: &[f64; COUNTERS], ms: f64, worst: f64, cost: f64, host: &Host) -> Vec
     let fps = 1e3 / ms.max(0.001);
     vec![
         format!("FPS {fps:.1}  FRAME {ms:.1} MS  LONGEST {worst:.0}"),
-        generated(fps, crate::streamline::shown_per_frame()),
+        generated(fps, crate::streamline::shown_per_frame(), crate::streamline::fsr::shown_rate()),
         format!("DRAWS {:.0}  DROPPED {:.0}", c[10], c[8]),
         format!("SUBMIT BUSY {:.1}  WAITS FOR GPU {:.1}", c[0] / 1e3, c[3] / 1e3),
         format!("GPU BUSY {:.1}  IDLE BEHIND US {:.1}", ms - idle, c[2] / 1e3),
@@ -1093,9 +1097,12 @@ mod tests {
     /// The frame generation line fits the box and says what is shown.
     #[test]
     fn generated_frames_are_told() {
-        assert_eq!(generated(27.5, 1), "FRAME GEN OFF");
-        assert_eq!(generated(27.5, 6), "FRAME GEN 6X  SHOWN 165.0 FPS");
-        assert!(generated(999.9, 6).len() <= COLUMNS as usize);
+        assert_eq!(generated(27.5, 1, None), "FRAME GEN OFF");
+        assert_eq!(generated(27.5, 1, Some((55.0, 27.5))), "FRAME GEN OFF");
+        assert_eq!(generated(27.5, 6, None), "FRAME GEN 6X  SHOWN 165.0 FPS");
+        assert_eq!(generated(17.9, 2, Some((35.2, 17.6))), "SHOWN 35.2 FPS  GENERATED 17.6");
+        assert!(generated(999.9, 6, None).len() <= COLUMNS as usize);
+        assert!(generated(999.9, 2, Some((9999.9, 9999.9))).len() <= COLUMNS as usize);
     }
 
     #[test]

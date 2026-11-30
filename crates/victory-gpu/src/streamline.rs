@@ -2394,10 +2394,19 @@ fn texture(
 
 /// For the frame-rate line.
 pub(crate) fn line(frames: f64) {
-    if let Some((on, off, failed, hudless)) = fsr::line_counts() {
+    if let Some((on, off, failed, hudless, shown)) = fsr::line_counts() {
         tracing::info!(
             "FSR 3 frame generation: {on} presents with it on ({hudless} with the colour without the interface), {off} off, {failed} prepare dispatches failed"
         );
+        // Counted at the swap chain, not reckoned from the rendered rate.
+        if let Some((secs, frames, generated)) = shown {
+            tracing::info!(
+                "FSR 3 frame generation, what the swap chain showed: {:.1} frames a second over {secs:.1} s ({frames} frames, \
+                 {generated} of them generated: {:.1} a second), by its present count",
+                f64::from(frames) / secs,
+                generated as f64 / secs
+            );
+        }
     }
     let Some(plan) = PLAN.get() else { return };
     let [done, failed, forwarded, on, off, shown] =
