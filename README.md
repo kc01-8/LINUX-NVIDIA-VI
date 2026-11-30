@@ -59,7 +59,12 @@ Upstream:
   keeps them in a tree since 2026-11-25
   ([3217449b](https://gitlab.winehq.org/wine/wine/-/commit/3217449b1f719c8f7a73a6de768df536495ddcbf),
   Wine bug 60868); Proton Experimental 11.0-20261123b and Valve's
-  `bleeding-edge` do not have it yet.
+  `bleeding-edge` do not have it yet. Carried over to Proton
+  Experimental's Wine and sent to Valve:
+  [ValveSoftware/wine#384](https://github.com/ValveSoftware/wine/pull/384).
+  With 40,000 views of one section, remapping 40,000 at random takes
+  1.9 s instead of 23.3 (map 3.8 → 1.1 s, unmap 6.1 → 0.6 s), every view
+  and query still right.
 - **The memory work** (title memory in place over the page pool, soft
   writes, the write-watch and lock fixes: 12–13 GB at copies' speed under
   Proton, against 15.4–16.6 GB as copies) is a pull request to both trees
@@ -197,12 +202,12 @@ one stretch of the run (`fpsavg.py --skip 150 --until 255`: every run passes
 the same scenes at the same times), within 12–14 GB.
 
 1. **The slow minutes: the wineserver.** Wine upstream's tree of views
-   (3217449b) carried over to the Wine of Proton Experimental would make
-   each map and unmap a lookup instead of a walk of 40,000+ views; a
-   wineserver built so is given to a run with `WINESERVER=`. Short of that,
-   fewer requests: the windows over the page pool are most of them (one
-   view per run of pool cells, remade when the title maps pages there
-   again).
+   (3217449b) is carried over to the Wine of Proton Experimental and built
+   (ValveSoftware/wine#384): each map and unmap is a lookup instead of a
+   walk of 40,000+ views. A run with it (see "With Wine's tree of views"
+   below) is next. Short of it, fewer requests: the windows over the page
+   pool are most of them (one view per run of pool cells, remade when the
+   title maps pages there again).
 2. **The CPU in play.** Of a 53 ms frame's chain about 20 ms is ours or
    waits: our faults, page protections and queries of the address space,
    copies' refreshes, threads waiting for a core. The title's own work is
@@ -345,6 +350,24 @@ set -a; . profiles/linux-foxhound.env; set +a
   `sl.dlss.dll` fails at the device hand-over. Streamline 2.10 starts
   NVIDIA's updater whatever it is told; `victory-proton.sh` keeps it from
   starting (`WINEDLLOVERRIDES=nvngx_update.exe=d`).
+- **With Wine's tree of views** (the slow minutes' fix, not yet in any
+  Proton): build only the server from Valve's Wine with
+  [ValveSoftware/wine#384](https://github.com/ValveSoftware/wine/pull/384)
+  on `experimental_11.0`, and put it in a copy of Proton Experimental.
+  Steam's own copy stays as it is. Setting `WINESERVER=` is not enough:
+  Wine starts the `wineserver` next to its own files first. In the Wine
+  checkout: `autoreconf -fi`, `perl tools/make_specfiles`, `perl
+  tools/make_requests`, and an empty `include/wine/vulkan.h` (Proton
+  generates it, and the server does not use it). Then in a build folder
+  run `../wine/configure --enable-win64 --without-x --without-freetype
+  --without-mingw` (Makefile creation may still fail, but `include/config.h`
+  is all the server needs), compile `server/*.c` with
+  `-D__WINESRC__ -Iinclude -I../wine/include -I../wine/server` and link
+  them into `wineserver`. Copy the whole `Proton - Experimental` folder,
+  replace `files/bin/wineserver` in the copy, and start a run with
+  `PROTONPATH=` set to the copy. The server must come from the same Wine
+  commit as the Proton, or the client refuses it: protocol 931 for
+  11.0-20261123b.
 - **The numbers panel:** `VICTORY_PANEL=1`, or F3 in play. `VICTORY_PANEL_BLEND=1` blends it with a translucent ground (off by default: two runs with it stopped early).
 - **Faster but heavier:** `VICTORY_INPLACE_VIEWS=0` (page-pool windows as
   copies: the best frame rate so far, 16–17 GB).
