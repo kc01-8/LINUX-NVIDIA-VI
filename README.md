@@ -457,6 +457,12 @@ projects below.
   readmet3xt-lab and its contributors (0.2.0-pre.5, v0.8 and v0.8.1 brought
   over here: JokerAttack, edsuuu, MrEjecutor, Dilim0n, Jineggegg, tv7,
   Ingenioeren, Belobug, openragee, and the VIctory-NVIDIA authors it ports).
+  Taken from its main since, with their authors (2026-11-30): the texture
+  pool's tightest-fit and card-holes-first placement (hatefulpineapple,
+  foxhound PR #54), the water's light on 32-lane cards (with xss3009),
+  small unordered-access textures with their views, the DLSS mode by its
+  scale factors, and two submission experiments (`VICTORY_SUBMIT_SPLIT`,
+  `VICTORY_ASK_FIRST`, `VICTORY_OFF_LINE`; off by default).
 - **hyphennn ([fxceless/victory-fork](https://github.com/fxceless/victory-fork))**
   and that fork's contributors: the NVIDIA work foxhound built on, and the
   base of `kc/nvidia`.
