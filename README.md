@@ -38,7 +38,7 @@ By [kc01-8](https://github.com/kc01-8), developed with
 
 On the test PC (RTX 3080 Ti 12 GB, NVIDIA 620.73.04, 32 GB RAM, Proton
 Experimental with vkd3d-proton from master), branch `kc/foxhound`
-(foxhound v0.8.1 brought over, trustno1's wave64 fold), 2026-11-29, runs 125–130:
+(foxhound v0.8.1 brought over, trustno1's wave64 fold), 2026-11-29, runs 125–131:
 
 | | |
 |---|---|
@@ -46,8 +46,8 @@ Experimental with vkd3d-proton from master), branch `kc/foxhound`
 | **Looks** | ✅ Beside a 1440p Xbox capture of the same moment: the same geometry, materials, hair, glass and scenery. ⚠️ Rooms are lit evenly and cooler where the console's are darker and warmer: its ray-traced indirect light is an estimate here (run 130) |
 | **Shaders** | ✅ **Every shader the title asks for translates** (runs 125–130: none refused). The last one, the meshlet collect `6b82bc7d`, runs through trustno1's wave64 fold, placed where trustno1's fork places it (37 other programs folded, at 0.6 GB of memory) |
 | **What reaches the screen** | ⚠️ Of about 4,800 draws and dispatches a frame in play, **~970 are ray tracing, off on purpose**: ~340 stages of its structure builder and ~630 passes that shade its hits. Nothing else is dropped |
-| **Frame rate** | ⚠️ **15.5 fps in play with DLSS** (performance, runs 129–130; 14.3 without), the card 3–10 ms of a frame: the CPU is the limit now. **1–3 fps for about 90 s before that, the wineserver's**: Wine's server walks the process's 40,000+ views for every map and unmap (fixed upstream, not yet in Proton). Goal: **60** |
-| **Memory** | ✅ **12.5–14.3 GB with DLSS** (runs 129–130), the goal of 12–14 GB as on a console. ⚠️ Without DLSS the card fills and the driver puts 2–4.5 GB of its allocations in the PC's memory (runs 125 and 127 reached the 16.8 GB guard) |
+| **Frame rate** | ⚠️ **15.5 fps in play with DLSS** (performance, runs 129–130; 14.3 without), the card 3–10 ms of a frame: the CPU is the limit now. **1–3 fps for about 90 s before that** on stock Proton, the wineserver's: Wine's server walks the process's 40,000+ views for every map and unmap (fixed upstream, not yet in Proton). **With that fix in a copy of Proton and the holes known: 9–16 fps there** (run 131). Goal: **60** |
+| **Memory** | ✅ **12.5–14.3 GB with DLSS** (runs 129–130), the goal of 12–14 GB as on a console. ⚠️ Without DLSS the card fills and the driver puts 2–4.5 GB of its allocations in the PC's memory (runs 125 and 127 reached the 16.8 GB guard). ⚠️ Run 131, through the opening several times faster, reached the guard at 125 s with DLSS too (4.8 GB of the driver's) |
 | **Driver** | ⚠️ NVIDIA 620.73.04 can **crash the desktop or the kernel** during a run (runs 26 and 124: a reboot): see [Known problems](#where-it-stands-in-detail) |
 | **Overlay** | ✅ A numbers panel (`VICTORY_PANEL=1` or F3): frame rate, frame-time and FPS graphs, every core, the card, VRAM and RAM, a frame's work, and a tape of the shaders and pipelines being made |
 | **Builds on Linux** | ✅ `victory.exe` cross-builds (gnullvm); unit tests run under Proton's Wine |
@@ -128,6 +128,7 @@ days** (2026-11-26 to 2026-11-27) and 44 recorded runs.
 | 11-29 | runs 117–121, replay | the frame recorder and `victory replay` working under vkd3d-proton | **a frame costs 56–61 ms on the card**, spread over 1,082 pipelines; our own passes under 2 ms; barriers not the cost |
 | 11-29 | runs 122–124 | foxhound v0.8 and v0.8.1 brought over; the memory work sent upstream (trustno1 #2776, foxhound #51) | no change in fps (12.76 over 120–240 s); **the slow minutes found**: 1–3 fps for ~90 s while our copies of title memory run at ~100 MB/s; run 124 crashed the NVIDIA driver (a reboot) |
 | 11-29 | runs 125–130 | trustno1's wave64 fold (aventureroestelar-source), placed as trustno1 places it; DLSS through the user's Streamline 2.10.3 with NVIDIA's updater kept from starting; a per-thread probe, a timeline and frame shots | **every shader translates** (the meshlet collect `6b82bc7d` too); **15.5 fps with DLSS** at 12.5–14.3 GB (14.3 fps without); the slow minutes are the wineserver's (fixed upstream in Wine); beside an Xbox capture only the indoor light differs |
+| 11-29 | run 131 | Wine's tree of views in a copy of Proton (#384), holes known under stock Wine (dc4cd5d8a), the write-watch fix, the FSR swap chain fix (not in use) | **the slow minutes are gone**: 60–150 s at 9–16 fps (run 130: 1–4), the guards' lock waited for 93–170 ms a frame (400–2,060), questions about holes 20–44 a frame (up to 7,700), the wineserver at about 8 % of a core for twice the requests (57–81 % on the stock server, run 127). **The memory guard stopped it at 125 s**: the driver's allocations in the PC's memory reached 4.8 GB (run 130: 0.1) with the card at its 10.7 GB budget |
 
 ## What this fork adds for Linux
 
@@ -210,13 +211,14 @@ the log's 10-second "views mapped and unmapped" line and the frame rate over
 one stretch of the run (`fpsavg.py --skip 150 --until 255`: every run passes
 the same scenes at the same times), within 12–14 GB.
 
-1. **The slow minutes: the wineserver.** Wine upstream's tree of views
-   (3217449b) is carried over to the Wine of Proton Experimental and built
-   (ValveSoftware/wine#384): each map and unmap is a lookup instead of a
-   walk of 40,000+ views. A run with it (see "With Wine's tree of views"
-   below) is next. Short of it, fewer requests: the windows over the page
-   pool are most of them (one view per run of pool cells, remade when the
-   title maps pages there again).
+1. **Memory once the card is full.** With the slow minutes gone (run 131:
+   9–16 fps from 60 to 150 s, with Wine's tree of views from
+   ValveSoftware/wine#384 and the holes known), the run went through the
+   opening several times faster, and the driver put 4.8 GB of its
+   allocations in the PC's memory by 125 s: the memory guard stopped it.
+   Next: keep the card further from its budget
+   (`VICTORY_TEXTURE_ROOM_PERCENT` below 85, fewer card buffers) and see
+   whether the run reaches play, then its frame rate there.
 2. **The CPU in play.** Of a 53 ms frame's chain about 20 ms is ours or
    waits: our faults, page protections and queries of the address space,
    copies' refreshes, threads waiting for a core. The first lever: under
