@@ -52,42 +52,22 @@ const SCC: u8 = 253;
 /// VGPRs past the twins the rewrite uses itself.
 const TEMP_VGPRS: u16 = 2;
 
-/// Whether console wave64 compute programs a 32-lane host cannot run in
-/// another form are folded: on unless `VICTORY_WAVE_FOLDED=0`. Part of the
+/// Whether console wave64 compute programs that a 32-lane host cannot run in
+/// another exact form are folded: only with `VICTORY_WAVE_FOLDED=1`. Off by
+/// default: on many cards the folded programs cost so much card time that
+/// play fell to a few frames a second, and foliage flickered. Part of the
 /// translation: the shader cache keys on it.
 pub fn enabled() -> bool {
-    mode() != Mode::Off
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("VICTORY_WAVE_FOLDED").is_some_and(|v| v == "1"))
 }
 
-/// Where the fold stands among a stuck wave64 program's forms
-/// (`VICTORY_WAVE_FOLDED`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Mode {
-    /// `0`: never.
-    Off,
-    /// The default (unset): after the forms that run the program exactly at
-    /// no cost of their own (without early-outs, without skips, local waves
-    /// in the idiom), before those that cost group barriers (deep skips,
-    /// wave-wide branches) and the approximate ones, where trustno1's fork
-    /// puts it (05d1c5641: foliage flickered with those forms taken). Tried
-    /// first, it took 77 of the title's programs, 40 of which the free exact
-    /// forms run, and cost memory: 1.2-1.5 GB more of the process's own and
-    /// 2 GB more of the driver's in the PC's 80 s in (runs 125-126 against
-    /// 122-123, RTX 3080 Ti); on trustno1's fork players fell from 15-20 fps
-    /// to 3. One program of the title needs it outright
-    /// (`CS_CollectTriangles_Meshlets`, 6b82bc7d22016cb5).
-    BeforeCostly,
-    /// `1` or `first`: before every other form, as when it came.
-    First,
-}
-
-pub fn mode() -> Mode {
-    static MODE: std::sync::OnceLock<Mode> = std::sync::OnceLock::new();
-    *MODE.get_or_init(|| match std::env::var("VICTORY_WAVE_FOLDED").as_deref().map(str::trim) {
-        Ok("0") => Mode::Off,
-        Ok("1" | "first") => Mode::First,
-        _ => Mode::BeforeCostly,
-    })
+/// Whether, with folding off, a program is still folded where its next form would
+/// be one that costs group barriers (deep skips, wave-wide branches), an approximate
+/// one, or none: yes unless `VICTORY_WAVE_FOLDED=0`.
+pub fn last_resort() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("VICTORY_WAVE_FOLDED").is_none_or(|v| v != "0"))
 }
 
 /// Which console half a copy of a vector instruction runs for.

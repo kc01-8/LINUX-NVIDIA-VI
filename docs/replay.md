@@ -38,32 +38,9 @@ memory at 2.3 GB/s, 1 GB the CPU wrote). The recorder holds a copy of the
 memory both sides see that the frame reads, and 1 GB or more of read-back
 buffers, until it is done.
 
-In a real frame of the title the capture can be much slower (foxhound #18:
-1.27 GB written in 30 s on an RTX 5060 Ti with `VICTORY_RELAY=2`), and the
-title ends itself when one of its threads has not moved for 30 s. So the
-capture of the card's memory is given up after `VICTORY_RECORD_LIMIT_S`
-seconds (20 when unset; 0: no limit): `failed.txt` says how far it got, the
-recorder stops, and the title goes on.
-
 ## Running it
 
     victory replay <folder> [--loops 5] [--timing detailed] [experiments]
-
-Under Proton (`kc/foxhound`): record with a diagnostics build through
-`scripts/kc-run.sh` as usual, with `VICTORY_RECORD`, `VICTORY_RECORD_AT` and
-`VICTORY_HANG_STACKS=0` (the capture holds the title still for seconds).
-The report is printed, and umu drops victory's output; run the replay with
-Proton's own `wine` from the run folder's `bin` (vkd3d-proton's DLLs are
-there, beside `victory.exe`) to see it:
-
-    cd ~/.local/share/victory/runs/<run>/bin
-    VICTORY_DXC='Z:\path\to\dxc' WINEPREFIX=<the runs' prefix> \
-      WINEDLLOVERRIDES='d3d12,d3d12core=n,b' \
-      "<Proton>/files/bin/wine" ./victory.exe replay 'Z:\path\to\capture-1' \
-      --no-restore --loops 3 --timing detailed
-
-`--no-restore` when the frame and its copies do not fit in the card's memory
-(the report's last notes say so, and its times are not the card's then).
 
 `<folder>` is the one given as `VICTORY_RECORD` (its last capture) or a
 capture. Each loop puts back what the one before changed and sends the frame

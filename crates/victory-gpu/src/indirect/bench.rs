@@ -414,7 +414,7 @@ fn bench_indirect_draw_barriers() {
                 for k in 0..records {
                     list.ExecuteIndirect(&signature, 1, &scratch, u64::from(k * STEP), None, 0);
                     if barriers == Barriers::Old {
-                        list.ResourceBarrier(&[transition(
+                        crate::barstat::rb(&list, &[transition(
                             &scratch,
                             D3D12_RESOURCE_STATE_INDIRECT_ARGUMENT,
                             D3D12_RESOURCE_STATE_COMMON,
@@ -424,14 +424,14 @@ fn bench_indirect_draw_barriers() {
                 }
             }
             if state != D3D12_RESOURCE_STATE_COMMON {
-                list.ResourceBarrier(&[transition(&scratch, state, D3D12_RESOURCE_STATE_COMMON)]);
+                crate::barstat::rb(&list, &[transition(&scratch, state, D3D12_RESOURCE_STATE_COMMON)]);
             }
             list.EndQuery(&stamps, D3D12_QUERY_TYPE_TIMESTAMP, 1);
             list.ResolveQueryData(&stamps, D3D12_QUERY_TYPE_TIMESTAMP, 0, 2, &back, 0);
             list.Close().unwrap();
             let recorded = recording.elapsed().as_secs_f64() * 1e3;
             let running = std::time::Instant::now();
-            crate::host::execute_lists(&queue, &[Some(list.cast::<ID3D12CommandList>().unwrap())]);
+            queue.ExecuteCommandLists(&[Some(list.cast::<ID3D12CommandList>().unwrap())]);
             submitted += 1;
             queue.Signal(&fence, submitted).unwrap();
             fence.SetEventOnCompletion(submitted, event).unwrap();

@@ -1914,23 +1914,13 @@ unsafe extern "system" fn execute(this: Ptr, n: u32, lists: *const Ptr) {
     // SAFETY: `n` closed lists, as D3D12 asks; the state is the queue's.
     unsafe {
         let go = || own!(this, ID3D12CommandQueue_Vtbl.ExecuteCommandLists)(this, n, lists);
-        // Sent with their own method tables, which vkd3d-proton asks for
-        // ([`hook::unshim`]; `snap::submit` does it for the drawing queue).
-        let sent = || {
-            let all = std::slice::from_raw_parts(lists, n as usize);
-            let unshimmed: Vec<(Ptr, usize)> = all.iter().filter_map(|&p| hook::unshim(p).map(|t| (p, t))).collect();
-            go();
-            for (p, table) in unshimmed {
-                hook::reshim(p, table);
-            }
-        };
         let Some(r) = recorder().filter(|_| !ours()) else {
-            return sent();
+            return go();
         };
         let kind = hook::state::<QueueState>(this).kind;
         if kind != D3D12_COMMAND_LIST_TYPE_DIRECT.0 {
             snap::other_queue(r, n);
-            return sent();
+            return go();
         }
         let all = std::slice::from_raw_parts(lists, n as usize);
         snap::submit(r, &borrow::<ID3D12CommandQueue>(this), all, go);

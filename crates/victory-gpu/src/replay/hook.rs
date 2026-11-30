@@ -178,43 +178,6 @@ pub(super) unsafe fn again(
     }
 }
 
-/// Points the object at its own table for a while, if it points at a shim
-/// of ours: the shim's table, to give back with [`reshim`]. vkd3d-proton
-/// takes a submitted list only with one of its own tables
-/// (`d3d12_command_list_from_iface`): with a shim it read 0x2b28 bytes past
-/// nothing, and the title stopped at the first submission (run 117).
-///
-/// # Safety
-/// `this` is a live object whose methods no other thread calls until
-/// [`reshim`] (a list being submitted is closed).
-pub(super) unsafe fn unshim(this: *mut c_void) -> Option<usize> {
-    let made = MADE.lock().unwrap_or_else(|e| e.into_inner());
-    // SAFETY: as in `install`.
-    unsafe {
-        let at = *this.cast::<usize>();
-        if !made.contains(&at) {
-            return None;
-        }
-        this.cast::<*const usize>().write((*shim(this)).orig);
-        Some(at)
-    }
-}
-
-/// Points the object at its shim `table` again ([`unshim`]), unless it has
-/// a table it did not have then.
-///
-/// # Safety
-/// As [`unshim`]; `table` is what it gave for the object.
-pub(super) unsafe fn reshim(this: *mut c_void, table: usize) {
-    // SAFETY: the caller's; a shim's `orig` lies before its table.
-    unsafe {
-        let shim = (table as *const u8).sub(std::mem::offset_of!(Shim, table)).cast::<Shim>();
-        if *this.cast::<*const usize>() == (*shim).orig {
-            this.cast::<usize>().write(table);
-        }
-    }
-}
-
 /// Gives the object its own table back, if it points at a shim of ours
 /// (tests).
 ///

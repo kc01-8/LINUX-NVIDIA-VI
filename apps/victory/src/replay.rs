@@ -303,7 +303,7 @@ pub(crate) fn run(r: Replay) -> Result<()> {
             .split_once(':')
             .and_then(|(l, c)| Some((l.parse().ok()?, c.parse().ok()?)))
             .with_context(|| format!("--slots {text}: not <list>:<command>"))?;
-        let mut player = play::Player::load(&r.folder, &options)?;
+        let player = play::Player::load(&r.folder, &options)?;
         return player.slots(list, command, &mut |line| println!("{line}"));
     }
     if let Some(folder) = &r.images {
@@ -471,10 +471,6 @@ fn retranslate(folder: &std::path::Path, into: &std::path::Path, view_limit: u32
     victory_shader::emit::set_host_rdna(std::env::var_os("VICTORY_HOST_RDNA").is_none_or(|v| v != "0"));
     victory_shader::emit::set_view_heap_limit(view_limit);
     victory_shader::emit::set_raw_views(raw_views);
-    // (`VICTORY_HOST_LDS_KB`: LDS a thread group may use past D3D12's 32 KiB, as the runtime is told.)
-    if let Some(kb) = std::env::var("VICTORY_HOST_LDS_KB").ok().and_then(|v| v.trim().parse::<u32>().ok()) {
-        victory_shader::emit::set_host_lds_bytes(kb.saturating_mul(1024));
-    }
     let all: Vec<_> = wanted.iter().collect();
     let (next, done) = (AtomicUsize::new(0), AtomicUsize::new(0));
     let started = std::time::Instant::now();

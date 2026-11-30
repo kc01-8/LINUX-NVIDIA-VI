@@ -40,6 +40,8 @@ mod upcopies;
 pub const CLAMP: &str = "victory: argument clamp";
 /// The name of the pipeline that compares and hashes card buffers.
 pub const COMPARE: &str = "victory: card compare";
+/// The name of the batched card compare/hash pipeline.
+pub const COMPARE_BATCH: &str = "victory: card compare batch";
 
 /// An upload buffer contents come back through.
 const STAGING: u64 = 256 << 20;
@@ -1018,9 +1020,6 @@ impl Player {
                         });
                         if taken.get() && m.is_err() {
                             // Not for the root signature or the other stage recorded.
-                            if let Err(e) = &m {
-                                tracing::warn!(pipeline = %p.name, error = %e, "refused with the folder's shaders: made as recorded");
-                            }
                             kept.fetch_add(1, Ordering::Relaxed);
                             m = super::pso::make(&device, &p.parts, root, recorded);
                         } else if taken.get() {
@@ -1426,9 +1425,6 @@ impl Player {
 
     /// Reads parts of files into upload memory and has `copy` record what
     /// is done with each.
-    /// In place of a part's place in the file ([`ZERO`] is another): bytes of 0xff.
-    const WHITE: u64 = u64::MAX - 1;
-
     fn upload<T: Sync>(
         &mut self,
         parts: &[(T, u64, u64)],
@@ -1486,8 +1482,6 @@ impl Player {
                             };
                             if *from == ZERO {
                                 to.fill(0);
-                            } else if *from == Self::WHITE {
-                                to.fill(0xff);
                             } else if let Err(e) = read_at(file, to, *from) {
                                 failed
                                     .lock()
@@ -1521,19 +1515,6 @@ impl Player {
     }
 
     fn load_contents(&mut self) -> Result<()> {
-        // `VICTORY_REPLAY_WHERE=<res>,...`: where in `contents.bin` and `deltas.bin` the bytes of
-        // these resources lie (to change a value of the captured frame in a copy of its files).
-        if let Ok(v) = std::env::var("VICTORY_REPLAY_WHERE") {
-            let wanted: HashSet<u32> = v.split(',').filter_map(|n| n.trim().parse().ok()).collect();
-            for c in self.frame.contents.iter().filter(|c| wanted.contains(&c.res)) {
-                println!("where {} contents first {} count {} len {} file {}", c.res, c.first, c.count, c.len, c.file);
-            }
-            for (i, s) in self.frame.submits.iter().enumerate() {
-                for d in s.deltas.iter().filter(|d| wanted.contains(&d.res)) {
-                    println!("where {} delta submission {i} at {} len {} file {}", d.res, d.at, d.len, d.file);
-                }
-            }
-        }
         // Idle aliases first: a change of their state may write memory the
         // one in use holds.
         let known: HashSet<u32> = self.frame.contents.iter().map(|c| c.res).collect();
@@ -1557,20 +1538,13 @@ impl Player {
             let text = std::fs::read_to_string(f).ok()?;
             Some(text.split(|c: char| !c.is_ascii_digit()).filter_map(|w| w.parse().ok()).collect())
         });
-        // `VICTORY_REPLAY_WHITE=<file>`: the resources whose numbers the file lists hold bytes of
-        // 0xff in place of their contents (which texture does a draw that comes out black read?
-        // The one that lights it up when white).
-        let white: Option<HashSet<u32>> = std::env::var_os("VICTORY_REPLAY_WHITE").and_then(|f| {
-            let text = std::fs::read_to_string(f).ok()?;
-            Some(text.split(|c: char| !c.is_ascii_digit()).filter_map(|w| w.parse().ok()).collect())
-        });
         let textures: Vec<(Content, u64, u64)> = self
             .frame
             .contents
             .iter()
             .filter(|c| self.objects.contains_key(&c.res))
             .filter(|c| keep.as_ref().is_none_or(|k| k.contains(&c.res)))
-            .map(|c| (c.clone(), c.len, if white.as_ref().is_some_and(|w| w.contains(&c.res)) { Self::WHITE } else { c.file }))
+            .map(|c| (c.clone(), c.len, c.file))
             .collect();
         let missing = self.frame.contents.len() - textures.len();
         // `VICTORY_REPLAY_STEPS=<n>`: the state changes in lists of n, each waited for and
@@ -2145,7 +2119,8 @@ impl Player {
                 .notes
                 .push(format!("{} pipelines match --skip-shader", skip.len()));
         }
-        let hash = self.pipelines_named(COMPARE);
+        let mut hash = self.pipelines_named(COMPARE);
+        hash.extend(self.pipelines_named(COMPARE_BATCH));
         let clamp = self.pipelines_named(CLAMP);
         let compute: HashSet<u32> = self
             .frame
@@ -2160,16 +2135,13 @@ impl Player {
         let (mut skipped, mut hashed, mut uavs, mut merged) = (0, 0, 0, 0);
         let mut place = 0;
         let mut out = Vec::new();
-        // `VICTORY_REPLAY_SKIP=<list>,<list>`: these lists run their barriers alone, so what
-        // they draw keeps the contents it had at the frame's start (or `VICTORY_REPLAY_WHITE`).
-        let skip: HashSet<u32> = std::env::var("VICTORY_REPLAY_SKIP").map(|v| v.split(',').filter_map(|n| n.trim().parse().ok()).collect()).unwrap_or_default();
         for s in &self.frame.submits {
             let mut lists = Vec::new();
             for &l in s.lists.iter().filter(|&&l| l != MISSING) {
                 let mut cmds = self.commands[l as usize].clone();
                 let here = place;
                 place += 1;
-                if skip.contains(&here) || o.only.is_some_and(|(from, to)| here < from || here > to) {
+                if o.only.is_some_and(|(from, to)| here < from || here > to) {
                     lists.push(edit::barriers_only(cmds));
                     continue;
                 }
@@ -2560,7 +2532,8 @@ impl Player {
         let version = self.version_of.get(submit).copied().unwrap_or(0);
         let mut clamps = self.pipelines_named(CLAMP);
         clamps.insert(edit::BATCH);
-        let compares = self.pipelines_named(COMPARE);
+        let mut compares = self.pipelines_named(COMPARE);
+        compares.extend(self.pipelines_named(COMPARE_BATCH));
         let mesh: HashSet<u32> = self
             .frame
             .pipelines
