@@ -378,7 +378,7 @@ pub(crate) fn title_thread() {
 /// on a value in memory has no event of its own).
 fn sample() {
     use windows_sys::Win32::Foundation::CloseHandle;
-    use windows_sys::Win32::System::Diagnostics::Debug::{CONTEXT, CONTEXT_CONTROL_AMD64, GetThreadContext};
+    use windows_sys::Win32::System::Diagnostics::Debug::{CONTEXT, CONTEXT_CONTROL_AMD64, CONTEXT_INTEGER_AMD64, GetThreadContext};
     use windows_sys::Win32::System::Threading::{
         OpenThread, ResumeThread, SuspendThread, THREAD_GET_CONTEXT, THREAD_SUSPEND_RESUME,
     };
@@ -411,7 +411,7 @@ fn sample() {
             // page alone.
             let at = unsafe {
                 let mut context = Aligned(std::mem::zeroed());
-                context.0.ContextFlags = CONTEXT_CONTROL_AMD64;
+                context.0.ContextFlags = CONTEXT_CONTROL_AMD64 | CONTEXT_INTEGER_AMD64;
                 if SuspendThread(thread) == u32::MAX {
                     continue;
                 }
@@ -424,8 +424,9 @@ fn sample() {
                     }
                 }
                 ResumeThread(thread);
-                if known { context.0.Rip as usize } else { 0 }
+                if known { (context.0.Rip as usize, context.0.Rdi) } else { (0, 0) }
             };
+            let (at, rdi) = at;
             let t = ticks();
             // What lies near the instruction may be a return address; where
             // the instruction is the system's, all of it may tell something.
@@ -434,7 +435,7 @@ fn sample() {
             for (frame, word) in frames.iter_mut().zip(near) {
                 *frame = word;
             }
-            put_of(id, Kind::Sample, "a sample", (t, t), at as u64, 0, keep(frames));
+            put_of(id, Kind::Sample, "a sample", (t, t), at as u64, rdi, keep(frames));
         }
         let until = ticks() + frequency() / 4000;
         while ticks() < until {
