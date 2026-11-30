@@ -38,7 +38,7 @@ By [kc01-8](https://github.com/kc01-8), developed with
 
 On the test PC (RTX 3080 Ti 12 GB, NVIDIA 620.73.04, 32 GB RAM, Proton
 Experimental with vkd3d-proton from master), branch `kc/foxhound`
-(foxhound v0.8.1 brought over, trustno1's wave64 fold), 2026-11-29, runs 125–133:
+(foxhound v0.8.1 brought over, trustno1's wave64 fold), 2026-11-30, runs 125–136:
 
 | | |
 |---|---|
@@ -130,6 +130,7 @@ days** (2026-11-26 to 2026-11-27) and 44 recorded runs.
 | 11-29 | runs 125–130 | trustno1's wave64 fold (aventureroestelar-source), placed as trustno1 places it; DLSS through the user's Streamline 2.10.3 with NVIDIA's updater kept from starting; a per-thread probe, a timeline and frame shots | **every shader translates** (the meshlet collect `6b82bc7d` too); **15.5 fps with DLSS** at 12.5–14.3 GB (14.3 fps without); the slow minutes are the wineserver's (fixed upstream in Wine); beside an Xbox capture only the indoor light differs |
 | 11-29 | run 131 | Wine's tree of views in a copy of Proton (#384), holes known under stock Wine (dc4cd5d8a), the write-watch fix, the FSR swap chain fix (not in use) | **the slow minutes are gone**: 60–150 s at 9–16 fps (run 130: 1–4), the guards' lock waited for 93–170 ms a frame (400–2,060), questions about holes 20–44 a frame (up to 7,700), the wineserver at about 8 % of a core for twice the requests (57–81 % on the stock server, run 127). **The memory guard stopped it at 125 s**: the driver's allocations in the PC's memory reached 4.8 GB (run 130: 0.1) with the card at its 10.7 GB budget |
 | 11-29 | runs 132–133 | the same with the textures' room at 75 % of the card's budget (`VICTORY_TEXTURE_ROOM_PERCENT=75`, the profile's 85), then with **AMD FSR 3 frame generation** as well (the user's own signed FidelityFX SDK 2.3.0 DLLs; its swap chain at API 3.1.7, 3657952a6) | run 132: the title crashed in its own code at 47 s (a null read, a place no run crashed at before; run 131 passed it with the same exe). **Run 133 played the whole 260 s**: 14.70 fps rendered over 0–150 s (run 130: 5.82), **16.68 over 150–255** (15.49), 18.34 over 120–240; frame generation on for every present from 55 s, when DLSS starts (none failed), so about twice that is shown (one generated frame between each two). At most 14.8 GB (the driver's allocations in the PC's memory 2.4 GB) |
+| 11-30 | runs 134–136 | the frames shown counted at the swap chain (ab1ec18e7); DLSS preset J (a DLSS 4 transformer model) tried; captures in the intro cutscene; `VICTORY_CARD_ROOM_FOR_TARGETS_MB=1536` and `VICTORY_GUARD_HOT=50` | **the black objects in the intro cutscene were textures waiting**: the 3,072 MB kept for render targets stayed at 1.4–2.0 GB through the cutscene, as DLSS's 1280x720 targets never hold half of it, so up to 17,058 textures waited, the oldest 773 frames, showing a gray stand-in (run 135). With 1,536 MB kept (run 136) the oldest waited 64 frames there and what was flat in the captures is textured; **18.18 fps over 150–255 s** (run 135: 16.76), but 16.2 GB at most (3.5 GB of it the driver's). Frame generation measured at the swap chain: 292 frames shown in 10.5 s, 146 of them generated (run 134, stopped by the memory guard at 105 s) |
 
 ## What this fork adds for Linux
 
