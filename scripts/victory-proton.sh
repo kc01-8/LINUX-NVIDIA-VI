@@ -71,6 +71,10 @@ mkdir -p -- "$DXVK_STATE_CACHE_PATH"
 export WINEDLLOVERRIDES="${WINEDLLOVERRIDES:+$WINEDLLOVERRIDES;}nvngx_update.exe=d"
 export __GL_SHADER_DISK_CACHE=${__GL_SHADER_DISK_CACHE:-1}
 export __GL_SHADER_DISK_CACHE_PATH=${__GL_SHADER_DISK_CACHE_PATH:-$cache_home/victory/nvidia}
+# As large as the driver takes (it reads the size into 32 bits: run 44's 2^34 left
+# the cache unwritten, as if 0) and never cleaned up, as kc-run.sh sets it.
+export __GL_SHADER_DISK_CACHE_SIZE=${__GL_SHADER_DISK_CACHE_SIZE:-4294967295}
+export __GL_SHADER_DISK_CACHE_SKIP_CLEANUP=${__GL_SHADER_DISK_CACHE_SKIP_CLEANUP:-1}
 mkdir -p -- "$__GL_SHADER_DISK_CACHE_PATH"
 # DXC for the helper shaders Wine's compiler refuses (docs/kc-linux-status.md):
 # a Linux path to dxcompiler.dll or its folder is handed over on Z:.
