@@ -1015,20 +1015,31 @@ fn fast_first() -> Option<&'static [u8]> {
                 // SAFETY: the record's type is CpuSet (the only one there is).
                 let set = unsafe { &info.Anonymous.CpuSet };
                 if set.Group == 0 {
-                    cores.push((set.LogicalProcessorIndex, set.EfficiencyClass));
+                    cores.push((set.LogicalProcessorIndex, set.EfficiencyClass, set.CoreIndex));
                 }
                 at += info.Size as usize;
             }
-            Some(order_fast_first(&cores))
+            let order = order_fast_first(&cores);
+            tracing::info!(?order, "the title's processor numbers, taken as these of the host's (VICTORY_TITLE_AFFINITY=fast)");
+            Some(order)
         })
         .as_deref()
 }
 
-/// Logical processor numbers ordered fastest first (stable by number), from
-/// `(number, efficiency class)` pairs.
-fn order_fast_first(cores: &[(u8, u8)]) -> Vec<u8> {
+/// Logical processor numbers ordered fastest first, then core by core (a
+/// core's two threads side by side), then by number, from `(number,
+/// efficiency class, core)`.
+///
+/// The title numbers processors as Windows does, a core's two threads next
+/// to each other. Linux, and so Wine, numbers every core's first thread
+/// before any second one: on a Ryzen 7 5800X3D 8 is core 0's second thread.
+/// Taken as asked, the title's 0-7 there are eight cores and its 8-12 the
+/// second threads of cores 0-4: 19 of its threads on five cores while three
+/// stood idle (run 181). Core by core, its numbers mean what they mean on
+/// Windows, where this order is the number order and nothing moves.
+fn order_fast_first(cores: &[(u8, u8, u8)]) -> Vec<u8> {
     let mut cores = cores.to_vec();
-    cores.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    cores.sort_by(|a, b| b.1.cmp(&a.1).then(a.2.cmp(&b.2)).then(a.0.cmp(&b.0)));
     cores.into_iter().map(|c| c.0).collect()
 }
 
@@ -1438,8 +1449,8 @@ mod tests {
     #[test]
     fn the_titles_low_processors_are_the_fast_cores() {
         let fast = [0u8, 1, 6, 7, 8, 9, 18, 19];
-        let cores: Vec<(u8, u8)> = (0..20u8)
-            .map(|p| (p, u8::from(fast.contains(&p))))
+        let cores: Vec<(u8, u8, u8)> = (0..20u8)
+            .map(|p| (p, u8::from(fast.contains(&p)), p))
             .collect();
         let order = order_fast_first(&cores);
         assert_eq!(
@@ -1451,13 +1462,27 @@ mod tests {
         assert_eq!(remap_mask(0xFF, &order), 0b1100_0000_0011_1100_0011);
         assert_eq!(remap_mask(1 << 13, &order), 1 << 11);
         assert_eq!(remap_mask(0xF_FFFF, &order), 0xF_FFFF);
-        let alike: Vec<(u8, u8)> = (0..16u8).map(|p| (p, 0)).collect();
+        let alike: Vec<(u8, u8, u8)> = (0..16u8).map(|p| (p, 0, p / 2)).collect();
         let order = order_fast_first(&alike);
         for mask in [0x1, 0xFF, 0x1F00, 0x2000, 0xFFFF] {
             assert_eq!(remap_mask(mask, &order), mask);
         }
         // Past the host's processors a bit stays where it is.
         assert_eq!(remap_mask(1 << 40, &order), 1 << 40);
+    }
+
+    /// Where the host numbers every core's first thread before the second
+    /// ones (Linux, Wine: 8 cores, 8 is core 0's second thread), the title's
+    /// processors are taken core by core as on Windows: its 0-7 are cores
+    /// 0-3 with both threads, its 8-12 cores 4-6.
+    #[test]
+    fn the_titles_processors_go_core_by_core() {
+        let cores: Vec<(u8, u8, u8)> = (0..16u8).map(|p| (p, 0, p % 8)).collect();
+        let order = order_fast_first(&cores);
+        assert_eq!(order, [0, 8, 1, 9, 2, 10, 3, 11, 4, 12, 5, 13, 6, 14, 7, 15]);
+        assert_eq!(remap_mask(0xFF, &order), 0x0F0F);
+        assert_eq!(remap_mask(0x1F00, &order), 0b0011_0000_0111_0000);
+        assert_eq!(remap_mask(0xFFFF, &order), 0xFFFF);
     }
 
     /// A title image the host loader never saw is found by an address in it.
