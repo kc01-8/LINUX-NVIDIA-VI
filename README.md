@@ -463,6 +463,9 @@ projects below.
   small unordered-access textures with their views, the DLSS mode by its
   scale factors, and two submission experiments (`VICTORY_SUBMIT_SPLIT`,
   `VICTORY_ASK_FIRST`, `VICTORY_OFF_LINE`; off by default).
+- **dcastell1**, in trustno1's tree: the retired objects' queue in 16 shards
+  (89f5f511d, 2026-11-27). This fork's 53955db09 is the same design, written
+  again here before it was found there.
 - **hyphennn ([fxceless/victory-fork](https://github.com/fxceless/victory-fork))**
   and that fork's contributors: the NVIDIA work foxhound built on, and the
   base of `kc/nvidia`.
