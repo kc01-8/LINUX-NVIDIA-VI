@@ -2385,7 +2385,23 @@ pub(crate) fn targets_room_kept(memory: Option<[u64; 4]>) -> u64 {
             .and_then(|v| v.trim().parse::<u64>().ok())
             .map(|mb| mb.min(8192) << 20)
     });
+    // DLSS at balanced or below: 1,536 MB. The title makes its targets at
+    // DLSS's render size (1280x720 for 1440p at performance), about 1.4 GB
+    // on Series X, under half of 3,072, so 1.4 to 2.0 GB stayed kept through
+    // the intro cutscene, up to 17,058 textures waited (the oldest 773
+    // frames) and objects there were black; with 1,536 the oldest waited 64
+    // frames there and they were textured (VIctoryNVIDIALINUX runs 135-136,
+    // RTX 3080 Ti, 2026-11-30). Quality mode is not measured.
+    static SMALL_TARGETS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    let small_targets = *SMALL_TARGETS.get_or_init(|| {
+        let small = crate::streamline::Asked::from_env().is_ok_and(|asked| asked.dlss && asked.mode.scale() <= 0.6);
+        if small && requested.is_none() {
+            tracing::info!("card room kept for render targets: 1536 MB, DLSS renders below 0.6 of the output's size");
+        }
+        small
+    });
     let most = requested.unwrap_or_else(|| match memory {
+        _ if small_targets => 1536 << 20,
         Some([budget, ..]) if budget <= (8u64 << 30) => 2560 << 20,
         _ => 3072 << 20,
     });
