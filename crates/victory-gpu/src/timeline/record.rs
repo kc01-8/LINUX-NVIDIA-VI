@@ -232,6 +232,7 @@ pub(crate) fn called(took: std::time::Duration) {
         return;
     }
     let inside = (took.as_nanos() as u64).saturating_mul(frequency()) / 1_000_000_000;
+    title_thread();
     let t1 = ticks();
     let t0 = t1 - inside;
     thread_local! {
@@ -346,13 +347,20 @@ pub(crate) fn polled(at: usize, value: u64) {
     });
 }
 
-/// Threads of the title's that submit or present.
-static TITLES: [AtomicU32; 4] = [const { AtomicU32::new(0) }; 4];
+/// Threads of the title's that submit, present or record lists.
+static TITLES: [AtomicU32; 96] = [const { AtomicU32::new(0) }; 96];
 
-/// This thread is one of the title's that submit: what it does is sampled.
+/// This thread is one of the title's that submit or record: what it does is
+/// sampled.
 #[inline(always)]
 pub(crate) fn title_thread() {
     if !on() {
+        return;
+    }
+    thread_local! {
+        static NOTED: Cell<bool> = const { Cell::new(false) };
+    }
+    if NOTED.with(|n| n.replace(true)) {
         return;
     }
     let id = thread();
@@ -554,7 +562,17 @@ pub(crate) fn presented() {
     }
     if !stage.began {
         stage.began = true;
-        stage.before = Some(super::report::Threads::now());
+        let before = super::report::Threads::now();
+        // The title's own threads are sampled too: those not named by us,
+        // the runtime or the host (their chains run through the title's
+        // code outside our spans).
+        for (&id, (_, text, _)) in &before.all {
+            let ours = ["victory-", "vkd3d", "wine", "dstorage", "audio", "Bink", "["].iter().any(|p| text.starts_with(p));
+            if !ours && let Some(place) = TITLES.iter().find(|p| p.load(Ordering::Relaxed) == 0) {
+                place.store(id, Ordering::Relaxed);
+            }
+        }
+        stage.before = Some(before);
         tracing::info!(file = %asked.file.display(), frames = asked.frames, "the timeline begins (VICTORY_TIMELINE)");
         begin();
         if std::thread::Builder::new().name("victory-sample".into()).spawn(sample).is_err() {
