@@ -71,7 +71,7 @@ pub fn log_crash(text: &str) {
     append_to_log(&text);
 }
 
-fn append_to_log(text: &str) {
+pub(crate) fn append_to_log(text: &str) {
     let Some(file) = LOG.get() else { return };
     let _ = append_record(file, text);
 }
