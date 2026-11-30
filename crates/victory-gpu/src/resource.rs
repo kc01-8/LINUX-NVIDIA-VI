@@ -1997,12 +1997,26 @@ pub(crate) fn targets_room_kept() -> u64 {
     // given up: 1,745 MB kept for targets that never came, the queue at "no
     // room" for the whole run, 37,000 textures without a host copy and black
     // objects in the cutscenes; the profile cards under 12 GB use).
+    //
+    // DLSS at balanced or below: half as well. The title makes its targets at
+    // DLSS's render size (1280x720 for 1440p at performance): about 1.4 GB on
+    // Series X, under half of 3,072, so 1.4 to 2.0 GB stayed kept through the
+    // intro cutscene, up to 17,058 textures waited (the oldest 773 frames)
+    // and objects there were black (run 135, 2026-11-30). With 1,536 kept the
+    // oldest waited 64 frames there and they were textured (run 136). Quality
+    // mode is not measured and keeps 3,072.
     let most = *MOST.get_or_init(|| {
-        let profile: u64 = if crate::console::current() == crate::console::Console::SeriesS { 1536 } else { 3072 };
-        std::env::var("VICTORY_CARD_ROOM_FOR_TARGETS_MB")
+        let series_s = crate::console::current() == crate::console::Console::SeriesS;
+        let small_targets = crate::streamline::Asked::from_env().is_ok_and(|asked| asked.dlss && asked.mode.scale() <= 0.6);
+        let profile: u64 = if series_s || small_targets { 1536 } else { 3072 };
+        let mb = std::env::var("VICTORY_CARD_ROOM_FOR_TARGETS_MB")
             .ok()
             .and_then(|v| v.trim().parse::<u64>().ok())
-            .map_or(profile << 20, |mb| mb.min(8192) << 20)
+            .map_or(profile, |mb| mb.min(8192));
+        if small_targets && !series_s {
+            tracing::info!(mb, "card room kept for render targets: DLSS renders below 0.6 of the output's size, so its targets are small");
+        }
+        mb << 20
     });
     static SETTLE: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     let settle = *SETTLE.get_or_init(|| {
