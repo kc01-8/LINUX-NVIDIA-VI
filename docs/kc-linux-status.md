@@ -137,7 +137,13 @@ changing protections (run 130's per-frame asking line). The same is why 4
 watch tests fail only under Wine. ntdll answering the class with its
 placeholder flag ([ValveSoftware/wine#385](https://github.com/ValveSoftware/wine/pull/385))
 passes Wine's own `ntdll:virtual` tests (2,356, 9 new) and all 61 watch and
-in-place tests here. A title run with it is next.
+in-place tests here. The fork does not wait for it: the runtime tells the
+watch of each placeholder it makes for the title, the watch forgets what the
+title frees, and where the host does not answer, a block is a placeholder
+when it lies in one told of and the host shows it as reserved private memory
+without access (a view mapped in its place shows as mapped memory). On stock
+Proton the 4 tests pass, 63 of 63 watch and in-place tests (dc4cd5d8a). A
+title run with it is next.
 
 **DLSS and FSR here.** trustno1's tree has DLSS upscaling and frame
 generation through NVIDIA Streamline, and AMD FSR 3 frame generation for
