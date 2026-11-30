@@ -34,6 +34,11 @@ By [kc01-8](https://github.com/kc01-8), developed with
 > are fetched; supply them yourself if you want them. **The BCPack tables
 > must be sourced by you** (see [What you need](#what-you-need)).
 
+> **The work goes on in [`kc/trustno1`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/trustno1)
+> from 2026-11-30** (trustno1's newer tree, faster from run 158 on). This
+> branch's README stops at run 136; the current one is on `main` and
+> `kc/trustno1`.
+
 ## Status at a glance
 
 On the test PC (RTX 3080 Ti 12 GB, NVIDIA 620.73.04, 32 GB RAM, Proton
