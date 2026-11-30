@@ -1725,19 +1725,84 @@ fn placeholder(block: usize) -> bool {
         )
     };
     // Wine (Proton 11, and upstream as of 2026-11) answers neither this class
-    // nor the flags of class 3: no hole is known there, and every asking asks
-    // about each (12,500-13,400 questions a frame, run 130).
+    // nor the flags of class 3. Without the runtime's own notes no hole would
+    // be known there, and every asking would ask about each (12,500-13,400
+    // questions a frame, run 130).
     const STATUS_INVALID_INFO_CLASS: i32 = 0xC000_0003_u32 as i32;
     if status == STATUS_INVALID_INFO_CLASS {
         static SAID: std::sync::Once = std::sync::Once::new();
         SAID.call_once(|| {
-            tracing::warn!(
+            tracing::info!(
                 "the host does not tell placeholders from other reservations (MemoryRegionInformationEx; Wine without \
-                 ValveSoftware/wine#385): every hole of title memory is asked about at every asking"
+                 ValveSoftware/wine#385): those the runtime made are known from its own notes"
             );
         });
+        return told_placeholder(block);
     }
     status >= 0 && region.region_type & PLACEHOLDER_RESERVATION != 0
+}
+
+/// The placeholder reservations the runtime made for the title, `start` to
+/// `end`, told by [`title_memory_placeholder`] and forgotten where the title
+/// frees memory ([`title_memory_freed`]): what [`placeholder`] goes by where
+/// the host does not tell.
+static TOLD_PLACEHOLDERS: Mutex<BTreeMap<usize, usize>> = Mutex::new(BTreeMap::new());
+
+fn told_placeholders() -> std::sync::MutexGuard<'static, BTreeMap<usize, usize>> {
+    TOLD_PLACEHOLDERS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The runtime made a placeholder reservation at `[at, at + len)` for the
+/// title. Splitting and joining it later changes nothing here.
+pub fn title_memory_placeholder(at: usize, len: usize) {
+    if len == 0 {
+        return;
+    }
+    let end = at.saturating_add(len);
+    let mut told = told_placeholders();
+    forget_told(&mut told, at, end);
+    told.insert(at, end);
+}
+
+/// What was told of placeholders in `[at, end)` is forgotten; the parts of
+/// them outside it stay.
+fn forget_told(told: &mut BTreeMap<usize, usize>, at: usize, end: usize) {
+    let overlapping: Vec<(usize, usize)> = told
+        .range(..end)
+        .rev()
+        .take_while(|&(_, &e)| e > at)
+        .map(|(&s, &e)| (s, e))
+        .collect();
+    for (s, e) in overlapping {
+        told.remove(&s);
+        if s < at {
+            told.insert(s, at);
+        }
+        if e > end {
+            told.insert(end, e);
+        }
+    }
+}
+
+/// Where the host does not tell: whether `block` lies in a placeholder the
+/// runtime told of, with nothing in its place now. The host shows such a
+/// block as reserved private memory without access; a view mapped in its
+/// place shows as mapped memory, an allocation there with the access it was
+/// made with. (A reservation of the ordinary kind without access made where
+/// a told placeholder was freed without the runtime seeing it would pass:
+/// the title frees through the runtime, which tells.)
+fn told_placeholder(block: usize) -> bool {
+    use windows_sys::Win32::System::Memory::{MEM_PRIVATE, MEM_RESERVE, MEMORY_BASIC_INFORMATION, PAGE_NOACCESS, VirtualQuery};
+    let (start, end) = (block * BLOCK, (block + 1) * BLOCK);
+    let inside = told_placeholders().range(..=start).next_back().is_some_and(|(_, &e)| e >= end);
+    if !inside {
+        return false;
+    }
+    // SAFETY: plain data filled in by the query.
+    let mut info: MEMORY_BASIC_INFORMATION = unsafe { std::mem::zeroed() };
+    // SAFETY: a valid out pointer of the right size.
+    let n = unsafe { VirtualQuery(start as *const _, &mut info, size_of_val(&info)) };
+    n != 0 && info.State == MEM_RESERVE && info.Type == MEM_PRIVATE && info.AllocationProtect == PAGE_NOACCESS
 }
 
 /// The runtime gave the title memory at `[at, at + len)`, allocated or
@@ -3237,6 +3302,13 @@ pub fn title_memory_unmapping(at: usize, len: usize) {
 /// of the next memory at the address.
 pub fn title_memory_freed(at: usize, len: usize) {
     crate::shadow::write_combined_freed(at, len);
+    {
+        let mut told = told_placeholders();
+        if told.range(..at.saturating_add(len.max(1))).next_back().is_some_and(|(_, &e)| e > at) {
+            let end = if len != 0 { at.saturating_add(len) } else { allocation_end(at, at).max(at.saturating_add(BLOCK)) };
+            forget_told(&mut told, at, end);
+        }
+    }
     let mut g = guards();
     let first = at / BLOCK;
     let noted = [g.protected.range(first..).next(), g.absent.range(first..).next(), g.foreign.range(first..).next().copied()];
@@ -3854,6 +3926,7 @@ mod tests {
                 0,
             ) as usize;
             assert_ne!(p, 0);
+            super::title_memory_placeholder(p, blocks * BLOCK);
             for block in 0..blocks - 1 {
                 assert_ne!(
                     VirtualFree((p + block * BLOCK) as *mut _, BLOCK, MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER),
@@ -3981,6 +4054,88 @@ mod tests {
                 VirtualFree((p + block * BLOCK) as *mut _, 0, MEM_RELEASE);
             }
         }
+    }
+
+    /// Where the host does not tell placeholders (Wine), the runtime's notes
+    /// do: a placeholder it told of is one until a view is mapped in its place
+    /// or the title frees it; an ordinary reservation is none, told or not.
+    /// (On any host: the host is asked of placeholders only where a view left
+    /// one.)
+    #[test]
+    fn told_placeholders_are_known_where_the_host_does_not_tell() {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Memory::{
+            CreateFileMappingW, MEM_PRESERVE_PLACEHOLDER, MEM_REPLACE_PLACEHOLDER, MapViewOfFile3, PAGE_NOACCESS,
+            UnmapViewOfFile2,
+        };
+        use windows_sys::Win32::System::Threading::GetCurrentProcess;
+        // Told, as the runtime tells of those it makes.
+        let p = placeholder(4);
+        let block = |i: usize| p / BLOCK + i;
+        assert!((0..4).all(|i| told_placeholder(block(i))));
+        // SAFETY (all): a pagefile section of a block, mapped in place of our
+        // placeholder's block 2 and unmapped again; our own reservations.
+        let section =
+            unsafe { CreateFileMappingW(-1isize as _, std::ptr::null(), PAGE_READWRITE, 0, BLOCK as u32, std::ptr::null()) };
+        assert!(!section.is_null());
+        let view = unsafe {
+            MapViewOfFile3(
+                section,
+                GetCurrentProcess(),
+                (p + 2 * BLOCK) as *const _,
+                0,
+                BLOCK,
+                MEM_REPLACE_PLACEHOLDER,
+                PAGE_READWRITE,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        assert_eq!(view.Value as usize, p + 2 * BLOCK);
+        assert!(!told_placeholder(block(2)), "a view in its place");
+        assert!(told_placeholder(block(1)) && told_placeholder(block(3)));
+        unsafe { UnmapViewOfFile2(GetCurrentProcess(), view, MEM_PRESERVE_PLACEHOLDER) };
+        // (What the host shows of a placeholder a view left is its own: asked
+        // as the watch asks, the host first where it tells.)
+        assert!(super::placeholder(block(2)), "a placeholder again");
+        // The title frees block 1, the runtime telling first; the others stay.
+        title_memory_freed(p + BLOCK, BLOCK);
+        unsafe { VirtualFree((p + BLOCK) as *mut _, 0, MEM_RELEASE) };
+        assert!(!told_placeholder(block(1)));
+        assert!(told_placeholder(block(0)) && told_placeholder(block(3)));
+        // Freed whole (size 0): forgotten.
+        title_memory_freed(p, 0);
+        assert!(!told_placeholder(block(0)) && told_placeholder(block(3)));
+        // Ordinary reservations are none, told or not.
+        let plain = unsafe { VirtualAlloc(std::ptr::null(), BLOCK, MEM_RESERVE, PAGE_NOACCESS) } as usize;
+        let readable = unsafe { VirtualAlloc(std::ptr::null(), BLOCK, MEM_RESERVE, PAGE_READWRITE) } as usize;
+        assert!(plain != 0 && readable != 0);
+        title_memory_placeholder(readable, BLOCK);
+        assert!(!told_placeholder(plain / BLOCK) && !told_placeholder(readable / BLOCK));
+        title_memory_freed(readable, BLOCK);
+        title_memory_freed(p + 2 * BLOCK, 2 * BLOCK);
+        unsafe {
+            VirtualFree(p as *mut _, 0, MEM_RELEASE);
+            VirtualFree((p + 2 * BLOCK) as *mut _, 0, MEM_RELEASE);
+            VirtualFree((p + 3 * BLOCK) as *mut _, 0, MEM_RELEASE);
+            VirtualFree(plain as *mut _, 0, MEM_RELEASE);
+            VirtualFree(readable as *mut _, 0, MEM_RELEASE);
+            CloseHandle(section);
+        }
+    }
+
+    /// Forgetting part of what was told of placeholders keeps the rest.
+    #[test]
+    fn forgetting_part_of_a_told_placeholder_keeps_the_rest() {
+        let mut told = BTreeMap::from([(0x1000, 0x5000), (0x8000, 0x9000)]);
+        forget_told(&mut told, 0x2000, 0x3000);
+        assert_eq!(told, BTreeMap::from([(0x1000, 0x2000), (0x3000, 0x5000), (0x8000, 0x9000)]));
+        forget_told(&mut told, 0x4000, 0x8800);
+        assert_eq!(told, BTreeMap::from([(0x1000, 0x2000), (0x3000, 0x4000), (0x8800, 0x9000)]));
+        forget_told(&mut told, 0x5000, 0x8000);
+        assert_eq!(told, BTreeMap::from([(0x1000, 0x2000), (0x3000, 0x4000), (0x8800, 0x9000)]));
+        forget_told(&mut told, 0, 0x10000);
+        assert!(told.is_empty());
     }
 
     /// A refresh during a change of mapping guards nothing the runtime has
@@ -4291,6 +4446,7 @@ mod tests {
                 0,
             ) as usize;
             assert_ne!(p, 0);
+            super::title_memory_placeholder(p, 3 * BLOCK);
             let section = CreateFileMappingW(
                 -1isize as _,
                 std::ptr::null(),
@@ -4383,6 +4539,7 @@ mod tests {
                 0,
             ) as usize;
             assert_ne!(p, 0);
+            super::title_memory_placeholder(p, 3 * BLOCK);
             let section = CreateFileMappingW(
                 -1isize as _,
                 std::ptr::null(),
@@ -4557,6 +4714,7 @@ mod tests {
                 0,
             ) as usize;
             assert_ne!(soft, 0);
+            super::title_memory_placeholder(soft, SIZE);
             let section = CreateFileMappingW(-1isize as _, std::ptr::null(), PAGE_READWRITE, 0, SIZE as u32, std::ptr::null());
             assert!(!section.is_null());
             let real = MapViewOfFile(section, FILE_MAP_WRITE, 0, 0, SIZE).Value as usize;
@@ -5550,6 +5708,7 @@ mod many_askers_tests {
                 std::ptr::null_mut(),
                 0,
             ) as usize;
+            super::title_memory_placeholder(at, BLOCKS * PAGE);
             let section =
                 CreateFileMappingW(-1isize as _, std::ptr::null(), PAGE_READWRITE, 0, (BLOCKS * PAGE) as u32, std::ptr::null());
             (at, section)
@@ -5636,6 +5795,7 @@ mod many_askers_tests {
                 std::ptr::null_mut(),
                 0,
             ) as usize;
+            super::title_memory_placeholder(at, BLOCKS * PAGE);
             for block in 0..BLOCKS - 1 {
                 VirtualFree((at + block * PAGE) as *mut _, PAGE, MEM_RELEASE | MEM_PRESERVE_PLACEHOLDER);
             }
