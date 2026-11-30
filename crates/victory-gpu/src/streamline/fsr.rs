@@ -56,6 +56,11 @@ const DISPATCH_WAIT_FOR_PRESENTS_DX12: u64 = 0x0003_0007;
 /// The versions our structures are those of.
 const FRAMEGENERATION_VERSION: u32 = (4 << 22) | 2;
 const SWAPCHAIN_VERSION: u32 = 4 << 22;
+/// The swap chain's API version of FidelityFX SDK 2.3.0 (3.1.7). Its swap
+/// chain refuses a version newer than its own with `ERROR_PARAMETER` before
+/// it makes anything, and takes 3.1.5 to 3.1.7; what we fill in is the same.
+const SWAPCHAIN_VERSION_2_3: u32 = (3 << 22) | (1 << 12) | 7;
+const ERROR_PARAMETER: u32 = 6;
 
 // Frame generation context creation flags.
 const FG_DISPLAY_RESOLUTION_MV: u32 = 1 << 1;
@@ -584,7 +589,18 @@ fn make_swap_chain(
     create.header.next = if ml.is_some() { &raw mut selected.header } else { &raw mut version.header };
     let mut context: Box<Context> = Box::new(std::ptr::null_mut());
     // SAFETY: filled descriptions that live through the call.
-    let code = unsafe { (ffx.create)(&mut *context, (&raw mut create).cast(), std::ptr::null()) };
+    let mut code = unsafe { (ffx.create)(&mut *context, (&raw mut create).cast(), std::ptr::null()) };
+    // SDK 2.3.0's DLLs (or older) refuse 2.4.0's version: asked again with
+    // theirs. FSR 4's provider is 2.4.0's, so not for it.
+    if code == ERROR_PARAMETER && ml.is_none() {
+        version.version = SWAPCHAIN_VERSION_2_3;
+        create.header.next = &raw mut version.header;
+        // SAFETY: as above.
+        code = unsafe { (ffx.create)(&mut *context, (&raw mut create).cast(), std::ptr::null()) };
+        if code == OK {
+            tracing::info!("FSR 3 frame generation: the swap chain made at API 3.1.7 (FidelityFX SDK 2.3.0 or older)");
+        }
+    }
     if code != OK {
         tracing::warn!(code, "FSR 3 frame generation: FidelityFX swap chain creation failed");
         return None;
