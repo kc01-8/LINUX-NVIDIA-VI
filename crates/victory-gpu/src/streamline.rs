@@ -2775,7 +2775,7 @@ pub(crate) fn set_framegen(times: u32) {
 pub(crate) fn shown_per_frame() -> u32 {
     match framegen_reading() {
         FramegenReading::Dlss(Some(per)) => per.max(1),
-        FramegenReading::Fsr => 2,
+        FramegenReading::Fsr(_) => 2,
         _ => 1,
     }
 }
@@ -2784,13 +2784,14 @@ pub(crate) enum FramegenReading {
     Off,
     /// The latest count reported by Streamline after presenting.
     Dlss(Option<u32>),
-    /// The FSR backend enables 2x but exposes no presented-frame counter.
-    Fsr,
+    /// FSR frame generation: what its swap chain showed and generated a
+    /// second, by its present count, once measured ([`fsr::shown_rate`]).
+    Fsr(Option<(f64, f64)>),
 }
 
 pub(crate) fn framegen_reading() -> FramegenReading {
     if fsr::shown_per_frame().is_some() {
-        return FramegenReading::Fsr;
+        return FramegenReading::Fsr(fsr::shown_rate());
     }
     match FG_PER.load(Relaxed) {
         FG_DISABLED => FramegenReading::Off,
@@ -3335,11 +3336,20 @@ pub(crate) fn line(frames: f64) {
          {} still open; {takes} presents held off, {misses} presents not held off",
         BINK_MOVIES_OPEN.load(Relaxed)
     );
-    if let Some((on, off, failed, hudless)) = fsr::line_counts() {
+    if let Some((on, off, failed, hudless, shown)) = fsr::line_counts() {
         let version = if fsr::ml_active() { "FSR 4" } else { "FSR 3" };
         tracing::info!(
             "{version} frame generation: {on} presents with it on ({hudless} with the colour without the interface), {off} off, {failed} prepare dispatches failed"
         );
+        // Counted at the swap chain, not reckoned from the rendered rate.
+        if let Some((secs, frames, generated)) = shown {
+            tracing::info!(
+                "{version} frame generation, what the swap chain showed: {:.1} frames a second over {secs:.1} s ({frames} frames, \
+                 {generated} of them generated: {:.1} a second), by its present count",
+                f64::from(frames) / secs,
+                generated as f64 / secs
+            );
+        }
     }
     let Some(plan) = PLAN.get() else { return };
     let [done, failed, forwarded, on, off, shown, over_budget] =

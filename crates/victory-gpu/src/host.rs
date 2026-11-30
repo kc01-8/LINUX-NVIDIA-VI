@@ -14484,9 +14484,11 @@ impl Meter {
         }
         let Some(caption) = &self.caption else { return };
         // With frame generation showing more frames than are rendered, both rates.
-        let text = match crate::streamline::shown_per_frame() {
-            1 => format!(" | VIctory-NVIDIA {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame"),
-            per => format!(" | VIctory-NVIDIA {fps:.0} fps (frame gen {:.0} fps) {ms:.1} ms/frame {draws:.0} draws/frame", fps * f64::from(per)),
+        let text = match (crate::streamline::shown_per_frame(), crate::streamline::fsr::shown_rate()) {
+            (1, _) => format!(" | VIctory-NVIDIA {fps:.0} fps {ms:.1} ms/frame {draws:.0} draws/frame"),
+            // Measured at the swap chain where it is (FSR 3).
+            (_, Some((shown, _))) => format!(" | VIctory-NVIDIA {fps:.0} fps (shown {shown:.0} fps) {ms:.1} ms/frame {draws:.0} draws/frame"),
+            (per, None) => format!(" | VIctory-NVIDIA {fps:.0} fps (frame gen {:.0} fps) {ms:.1} ms/frame {draws:.0} draws/frame", fps * f64::from(per)),
         };
         let mut text: Vec<u16> = caption.iter().copied().chain(text.encode_utf16()).collect();
         text.push(0);

@@ -731,10 +731,75 @@ unsafe extern "C" fn generate(params: *mut Header, user: *mut c_void) -> u32 {
     // SAFETY: `user` is the boxed frame generation context the configuration
     // named; `params` the swap chain's dispatch description.
     let code = unsafe { (ffx.dispatch)(user.cast(), params) };
-    if code == OK && ml_active() {
+    if code == OK {
         GENERATED_DISPATCHES.fetch_add(1, Relaxed);
     }
     code
+}
+
+/// What the swap chain shows, measured rather than reckoned: its present
+/// count, which FidelityFX's swap chain passes through from the one it
+/// presents to (every frame it presents there, the title's and the generated
+/// ones: what a present counter outside the process would count), and
+/// [`GENERATED_DISPATCHES`]. Sampled at our presents, at most every half
+/// second. (VIctoryNVIDIALINUX ab1ec18e7.)
+struct Shown {
+    at: std::time::Instant,
+    presents: u32,
+    generated: u64,
+    /// Frames shown and generated a second over the last sample.
+    rate: Option<(f64, f64)>,
+    /// At the last frame-rate line: when, and the counts then.
+    line: Option<(std::time::Instant, u32, u64)>,
+}
+
+static SHOWN: Mutex<Option<Shown>> = Mutex::new(None);
+
+fn shown() -> std::sync::MutexGuard<'static, Option<Shown>> {
+    SHOWN.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// At a present through FidelityFX's swap chain: its present count sampled.
+fn sample_shown(swap_chain: &IDXGISwapChain3) {
+    let now = std::time::Instant::now();
+    let mut shown = shown();
+    if shown.as_ref().is_some_and(|s| now.duration_since(s.at).as_secs_f64() < 0.5) {
+        return;
+    }
+    // SAFETY: the live swap chain, ours to present to.
+    let Ok(presents) = (unsafe { swap_chain.GetLastPresentCount() }) else { return };
+    let generated = GENERATED_DISPATCHES.load(Relaxed);
+    match shown.as_mut() {
+        None => *shown = Some(Shown { at: now, presents, generated, rate: None, line: Some((now, presents, generated)) }),
+        Some(s) => {
+            let secs = now.duration_since(s.at).as_secs_f64();
+            s.rate = Some((
+                f64::from(presents.wrapping_sub(s.presents)) / secs,
+                generated.saturating_sub(s.generated) as f64 / secs,
+            ));
+            (s.at, s.presents, s.generated) = (now, presents, generated);
+        }
+    }
+}
+
+/// Frames shown a second, and of them generated a second, as last measured
+/// (about the last half second); `None` while FidelityFX's swap chain is not
+/// ours or nothing is measured yet.
+pub(crate) fn shown_rate() -> Option<(f64, f64)> {
+    if !SWAP_CHAIN.load(Relaxed) {
+        return None;
+    }
+    shown().as_ref().and_then(|s| s.rate)
+}
+
+/// For the frame-rate line: the seconds since the last such line, the frames
+/// the swap chain showed and those generated in them (as last sampled).
+fn shown_since_line() -> Option<(f64, u32, u64)> {
+    let mut shown = shown();
+    let s = shown.as_mut()?;
+    let (at, presents, generated) = s.line.replace((s.at, s.presents, s.generated))?;
+    let secs = s.at.duration_since(at).as_secs_f64();
+    (secs > 0.0).then(|| (secs, s.presents.wrapping_sub(presents), s.generated.saturating_sub(generated)))
 }
 
 /// Into `list` (the last list before our Present, on the same queue): with a
@@ -768,6 +833,7 @@ pub(crate) fn before_present(
         return;
     }
     let Some(ffx) = FFX.get() else { return };
+    sample_shown(swap_chain);
     // (Taken at every present: the copies of a texture not presented go.)
     let hudless: Option<(ID3D12Resource, u32)> = if two_planes {
         Some((base.0.clone(), base.1))
@@ -1187,12 +1253,19 @@ fn surface_format(format: DXGI_FORMAT) -> u32 {
 /// For the frame-rate line: presents with FSR 3 frame generation on and off
 /// since the last one, and prepare dispatches that failed; `None` if it is
 /// not in use.
-pub(crate) fn line_counts() -> Option<(u64, u64, u64, u64)> {
+#[allow(clippy::type_complexity)]
+pub(crate) fn line_counts() -> Option<(u64, u64, u64, u64, Option<(f64, u32, u64)>)> {
     // (Every tenth frame-rate line: about every ten seconds.)
     static LINES: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let due = LINES.fetch_add(1, Relaxed) % 10 == 9;
     (SWAP_CHAIN.load(Relaxed) && due).then(|| {
-        (PRESENTS_ON.swap(0, Relaxed), PRESENTS_OFF.swap(0, Relaxed), FAILED.swap(0, Relaxed), HUDLESS_GIVEN.swap(0, Relaxed))
+        (
+            PRESENTS_ON.swap(0, Relaxed),
+            PRESENTS_OFF.swap(0, Relaxed),
+            FAILED.swap(0, Relaxed),
+            HUDLESS_GIVEN.swap(0, Relaxed),
+            shown_since_line(),
+        )
     })
 }
 

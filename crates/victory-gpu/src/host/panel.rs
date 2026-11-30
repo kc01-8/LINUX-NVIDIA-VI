@@ -305,7 +305,8 @@ fn generated(fps: f64, reading: crate::streamline::FramegenReading) -> String {
         FramegenReading::Dlss(Some(per)) => {
             format!("FRAME GEN ON {per}X  SHOWN {:.1} FPS", fps * f64::from(per))
         }
-        FramegenReading::Fsr => "FSR 3 FRAME GEN ON  TARGET 2X".to_owned(),
+        FramegenReading::Fsr(None) => "FSR 3 FRAME GEN ON  TARGET 2X".to_owned(),
+        FramegenReading::Fsr(Some((shown, generated))) => format!("SHOWN {shown:.1} FPS  GENERATED {generated:.1}"),
     }
 }
 
@@ -964,8 +965,10 @@ mod tests {
         assert_eq!(generated(27.5, Dlss(Some(0))), "FRAME GEN ON 0X  SHOWN 0.0 FPS");
         assert_eq!(generated(27.5, Dlss(Some(1))), "FRAME GEN ON 1X  SHOWN 27.5 FPS");
         assert_eq!(generated(27.5, Dlss(Some(2))), "FRAME GEN ON 2X  SHOWN 55.0 FPS");
-        assert_eq!(generated(27.5, Fsr), "FSR 3 FRAME GEN ON  TARGET 2X");
+        assert_eq!(generated(27.5, Fsr(None)), "FSR 3 FRAME GEN ON  TARGET 2X");
+        assert_eq!(generated(17.9, Fsr(Some((35.2, 17.6)))), "SHOWN 35.2 FPS  GENERATED 17.6");
         assert!(generated(999.9, Dlss(Some(6))).len() <= COLUMNS as usize);
+        assert!(generated(999.9, Fsr(Some((9999.9, 9999.9)))).len() <= COLUMNS as usize);
     }
 
     /// The upscaling line names DLSS's mode and preset, and fits the box.
