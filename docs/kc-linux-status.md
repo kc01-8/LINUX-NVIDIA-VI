@@ -124,6 +124,21 @@ views in the runtime's books (`VICTORY_SOFT_VIEWS=1`, run 85) and writing
 what shaders wrote into their pages (run 87) took the server from 88 % to
 3 % and the frame rate from 2.65 to 10.1 fps over the same stretch.
 
+**No known holes under Wine (run 130).** Most ranges of title memory asked
+about have uncommitted blocks in them, reservations the title maps pages
+into as it streams. When such a block is a placeholder, pages can come there
+only through mapping calls the runtime sees, so the watch keeps it as a
+known hole and stops asking. It learns that from `NtQueryVirtualMemory`'s
+`MemoryRegionInformationEx`, which Wine does not answer (Proton Experimental
+11.0-20261123b; upstream as of 2026-11-27). So under Wine every asking asks
+about each hole again: 12,500–13,400 questions a frame in play, with 50–95 ms
+a frame of all threads' time waiting for the guards' lock and 13–23 ms
+changing protections (run 130's per-frame asking line). The same is why 4
+watch tests fail only under Wine. ntdll answering the class with its
+placeholder flag ([ValveSoftware/wine#385](https://github.com/ValveSoftware/wine/pull/385))
+passes Wine's own `ntdll:virtual` tests (2,356, 9 new) and all 61 watch and
+in-place tests here. A title run with it is next.
+
 **DLSS and FSR here.** trustno1's tree has DLSS upscaling and frame
 generation through NVIDIA Streamline, and AMD FSR 3 frame generation for
 cards without DLSS frame generation. Both kinds of frame generation take the
