@@ -20,12 +20,14 @@ declare -A sym=()
 if ((${#rvas[@]})); then
     addrs=()
     for r in "${rvas[@]}"; do addrs+=("$(printf '0x%x' $((0x$base + r)))"); done
+    # Wait for a successful lookup before parsing or printing any frames.
+    symbols=$(llvm-symbolizer --obj="$exe" --demangle --no-inlines "${addrs[@]}")
     i=0
     while IFS= read -r fn && IFS= read -r at; do
         sym[${rvas[i]}]="$fn ($(sed 's#.*/crates/#crates/#; s#.*/apps/#apps/#; s#.*/rustc/[0-9a-f]*/#rustc:#' <<<"$at"))"
         i=$((i + 1))
         IFS= read -r _ || true
-    done < <(llvm-symbolizer --obj="$exe" --demangle --no-inlines "${addrs[@]}")
+    done <<<"$symbols"
 fi
 while IFS= read -r line; do
     if [[ $line =~ ${name//./\\.}\+(0x[0-9a-fA-F]+) ]] && [[ -n ${sym[${BASH_REMATCH[1]}]:-} ]]; then
