@@ -156,8 +156,9 @@ fi
 pids=()
 nvidia-smi dmon -s pucvmet -d 1 > "$run/gpu.csv" 2>&1 & pids+=($!)
 ( while :; do printf '%s ' "$(date -u +%T)"; free -m | awk '/^Mem:/{printf "%s %s ", $3, $7} /^Swap:/{print $3}'; sleep 1; done ) > "$run/mem.csv" & pids+=($!)
+xid_pattern='NVRM: Xid'
 if journalctl -k -n 0 >/dev/null 2>&1; then
-    journalctl -kf -n 0 -g 'NVRM: Xid' -o short-iso > "$run/xid.log" 2>&1 & pids+=($!)
+    journalctl -kf -n 0 -g "$xid_pattern" -o short-iso > "$run/xid.log" 2>&1 & pids+=($!)
 else
     echo "kernel log not readable by this user; no Xid capture" > "$run/xid.log"
 fi
@@ -188,7 +189,7 @@ kill_run() {
 # Every 5 s: the cgroup's peak memory and OOM kills to mem-peak.txt, and
 # with --watchdog the three kill rules.
 monitor() {
-    local cg cpu last_cpu=-1 still=0 size last_size=-1 quiet=0
+    local cg cpu last_cpu=-1 still=0 size last_size=-1 quiet=0 xid
     while :; do
         sleep 5
         cg=$(cgroup) || continue
@@ -208,8 +209,8 @@ monitor() {
                   v["pagetables"], v["slab"], v["vmalloc"]}' \
             "$cg/memory.stat" >> "$run/mem-cg.csv" 2>/dev/null || true
         [[ $watchdog == 1 ]] || continue
-        if grep -q 'Xid' "$run/xid.log" 2>/dev/null; then
-            kill_run "NVRM Xid: $(grep -m1 Xid "$run/xid.log")"; return
+        if xid=$(grep -m1 -F "$xid_pattern" "$run/xid.log" 2>/dev/null); then
+            kill_run "NVRM Xid: $xid"; return
         fi
         cpu=$(awk '/^usage_usec /{print $2}' "$cg/cpu.stat" 2>/dev/null || echo 0)
         if (( cpu == last_cpu )); then still=$((still + 5)); else still=0; fi
