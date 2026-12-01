@@ -16,11 +16,11 @@
 #                 for 45 s (a freeze), or when it prints nothing for 300 s
 # --vkd3d DIR     use the d3d12.dll and d3d12core.dll in DIR (a vkd3d-proton
 #                 build) instead of Proton's: victory.exe runs from
-#                 ~/.local/share/victory/bin/<DIR's name>/ with them beside it
+#                 ~/.local/share/victory/bin/<build digest>/ with them beside it
 #                 (Wine loads DLLs from the executable's folder first), the
-#                 same path every run; the run folder's bin/ keeps a link of it
+#                 same path for identical files; the run folder's bin/ keeps a link of it
 #
-# The run folder is ~/.local/share/victory/runs/<UTC>-<sha>-<profile>/:
+# The run folder is ~/.local/share/victory/runs/<UTC>-<sha>-<profile>-<suffix>/:
 # meta.txt, run.log (victory's output), gpu.csv (nvidia-smi dmon), mem.csv
 # (free -m each second), mem-cg.csv (with a scope: the run's own memory,
 # by kind, every 5 s), xid.log (NVRM Xid lines from the kernel log, if it
@@ -102,24 +102,47 @@ done < "$profile_file"
 sha=$(git -C "$root" rev-parse --short=8 HEAD)
 dirty=$(git -C "$root" status --porcelain --untracked-files=no | grep -q . && echo -dirty || true)
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
-run=$data_home/victory/runs/$stamp-$sha$dirty-$profile
-mkdir -p -- "$run"
+runs=$data_home/victory/runs
+mkdir -p -- "$runs"
+run=$(mktemp -d -- "$runs/$stamp-$sha$dirty-$profile-XXXXXX")
 
 if [[ -n $vkd3d ]]; then
     # The same default as victory-proton.sh.
     exe=${VICTORY_EXE:-${CARGO_TARGET_DIR:-$root/target}/x86_64-pc-windows-gnullvm/release/victory.exe}
     [[ -f $exe ]] || { echo "no victory.exe at $exe (set VICTORY_EXE)" >&2; exit 1; }
-    # Run from one folder per vkd3d-proton build, the same path every run: `victory warm`
-    # marks what it made under the program's path, so from a new folder each run no mark
-    # ever counted and every warm made everything again. The run folder keeps a link of
-    # the program it ran, for the record.
+    # Warm-up marks use the executable's path. Keep it stable for identical
+    # binaries, and give every different EXE or DLL build a path of its own.
+    bundle_digest() {
+        (
+            sha256sum < "$1" &&
+                sha256sum < "$2/d3d12.dll" &&
+                sha256sum < "$2/d3d12core.dll"
+        ) | sha256sum | cut -d ' ' -f 1
+    }
+    digest=$(bundle_digest "$exe" "$vkd3d")
+    bin_home=$data_home/victory/bin
+    bin=$bin_home/$digest
+    mkdir -p -- "$bin_home"
+    if [[ ! -d $bin ]]; then
+        (
+            stage=$(mktemp -d -- "$bin_home/.stage-XXXXXX")
+            trap 'rm -rf -- "$stage"' EXIT
+            cp -- "$exe" "$stage/victory.exe"
+            cp -- "$vkd3d/d3d12.dll" "$vkd3d/d3d12core.dll" "$stage/"
+            if [[ $(bundle_digest "$stage/victory.exe" "$stage") != "$digest" ]]; then
+                echo 'kc-run: the executable or a vkd3d DLL changed while staging' >&2
+                exit 1
+            fi
+            # Publish all three files at once. A concurrent launch of the
+            # same build may already have published the same directory.
+            mv -T -- "$stage" "$bin" 2>/dev/null || [[ -d $bin ]] || {
+                echo "kc-run: could not publish vkd3d bundle at $bin" >&2
+                exit 1
+            }
+        )
+    fi
     mkdir -p -- "$run/bin"
-    ln -f -- "$exe" "$run/bin/victory.exe" 2>/dev/null || cp -- "$exe" "$run/bin/victory.exe"
-    bin=$data_home/victory/bin/$(basename -- "$vkd3d")
-    mkdir -p -- "$bin"
-    rm -f -- "$bin/victory.exe"
-    ln -f -- "$exe" "$bin/victory.exe" 2>/dev/null || cp -- "$exe" "$bin/victory.exe"
-    cp -- "$vkd3d/d3d12.dll" "$vkd3d/d3d12core.dll" "$bin/"
+    ln -- "$bin/victory.exe" "$run/bin/victory.exe" 2>/dev/null || cp -- "$bin/victory.exe" "$run/bin/victory.exe"
     export VICTORY_EXE=$bin/victory.exe
 fi
 
@@ -136,7 +159,8 @@ fi
     echo "dxc       ${VICTORY_DXC:-unset}"
     echo "exe       ${VICTORY_EXE:-default} $( [[ -n ${VICTORY_EXE:-} ]] && sha256sum "$VICTORY_EXE" | cut -c1-16)"
     if [[ -n $vkd3d ]]; then
-        echo "vkd3d     $vkd3d: $(head -c 200 "$vkd3d/version" 2>/dev/null || echo 'no version file') ($(sha256sum "$vkd3d/d3d12core.dll" | cut -c1-16))"
+        echo "vkd3d     $vkd3d: $(head -c 200 "$vkd3d/version" 2>/dev/null || echo 'no version file')"
+        echo "bundle    $digest"
     else
         echo "vkd3d     Proton's"
     fi
@@ -169,7 +193,7 @@ stop() {
 trap stop EXIT
 
 # The run's own cgroup, so it can be capped, measured and killed as a whole.
-unit=kc-run-$stamp
+unit=kc-run-$stamp-${run##*-}
 runner=()
 if [[ -n $mem_max || $watchdog == 1 ]]; then
     runner=(systemd-run --user --scope --quiet --unit="$unit" --collect)
