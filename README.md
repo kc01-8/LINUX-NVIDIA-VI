@@ -428,10 +428,16 @@ it first and adjust it to your machine.
 ```sh
 bash tests/proton-launcher.sh   # the launcher's argument and path handling; no Wine
 bash tests/kc-run-watchdog.sh   # Xid handling with a synthetic journal and scope
+bash tests/kc-run-default.sh    # the default profile and optional compiler lookup with fake UMU
 ./tests/proton-smoke.sh         # a synthetic title under real Proton; expects exit 42
 ```
 
 ### Run the title
+
+`scripts/kc-run.sh` uses the empty `profiles/default.env` when you omit
+`--profile`. Use `--profile linux-foxhound` to apply this fork's tuning.
+With a prebuilt `victory.exe`, you can launch even if `kc-env.sh` warns
+that LLVM-MinGW is missing. Set `VICTORY_EXE` to the path of that build.
 
 ```sh
 export VICTORY_DXC=/path/to/dxc
