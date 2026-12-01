@@ -95,3 +95,6 @@ Thumbs.db
 
 # The BCPack tables are supplied by the user, never committed (docs/asset-policy.md)
 bcpack-tables.bin
+
+# Your own settings for scripts/portwatch-run.sh (see portwatch-config.example.sh)
+/portwatch-config.sh

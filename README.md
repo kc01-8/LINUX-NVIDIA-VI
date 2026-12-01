@@ -346,6 +346,9 @@ the same scenes at the same times), within 12–14 GB.
 
 ## Running under Proton
 
+**Testing for PortWatch Lab** (4K output in a gamescope window, DLSS Quality, screenshots, report draft):
+[docs/portwatch-lab.md](docs/portwatch-lab.md) and `scripts/portwatch-run.sh`.
+
 ### What you need
 
 - x86-64 Linux, a CPU with AVX2, and an NVIDIA card with the proprietary
