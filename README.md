@@ -4,6 +4,20 @@
 
 ## **NO PULL REQUESTS WILL BE ACCEPTED WHICH DO NOT STRICTLY COMPLY WITH THESE LICENSES.**
 
+> [!IMPORTANT]
+> **Reminder: protected, original work.** Everything in this repository, and all activity around it, is
+> independent interoperability work, published under GPL-3.0-or-later. The code is the original work of its
+> authors: this fork's own, and that of the GPL-3.0-or-later projects it builds on (credited below).
+>
+> **No affiliation.** This project is not affiliated with, endorsed by, or connected to Microsoft or Xbox,
+> Sony or PlayStation, or any game developer or publisher. Their names and trademarks belong to their owners
+> and appear here only to say what the software is compatible with.
+>
+> **None of their content, in any capacity.** This repository contains no game files, assets, shaders,
+> dumps, logs, screenshots, keys, firmware, SDK code or other material from any console maker, game
+> developer or publisher, and never will. Nothing here downloads such material. Users supply their own
+> legally obtained copies of anything they run.
+
 ---
 
 <div align="center">
@@ -580,6 +594,10 @@ projects below.
   Anthropic).
 
 ## License
+
+**Reminder:** this is protected, independent, original work under GPL-3.0-or-later. It has no affiliation with
+Microsoft or Xbox, Sony or PlayStation, or any game developer or publisher, and contains none of their content
+in any capacity (see the notice at the top).
 
 GPL-3.0-or-later, as the currently unavailable project and its forks. See
 [LICENSE](LICENSE).
