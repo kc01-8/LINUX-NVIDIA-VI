@@ -902,7 +902,7 @@ pub(super) fn paint(t: &mut Type, s: &Snapshot) -> Canvas {
 
     // The foot: the name at the left, the key in the middle (it stays put as
     // the numbers change), the panel's cost at the right.
-    t.write(&mut c, left, y, "VIctoryNVIDIALINUX", Style::Label, palette::ACCENT, Align::Left);
+    t.write(&mut c, left, y, "LINUX-NVIDIA-VI", Style::Label, palette::ACCENT, Align::Left);
     let (kw, _) = t.measure("F3 hide", Style::Label);
     t.write(&mut c, (w as i32 - kw) / 2, y, "F3 hide", Style::Label, palette::DIM, Align::Left);
     let cw = t.write(&mut c, right, y - px(1.0), &format!("{:.1} ms", s.cost / 1000.0), Style::Value, palette::TEXT, Align::Right);

@@ -742,7 +742,7 @@ unsafe extern "C" fn generate(params: *mut Header, user: *mut c_void) -> u32 {
 /// presents to (every frame it presents there, the title's and the generated
 /// ones: what a present counter outside the process would count), and
 /// [`GENERATED_DISPATCHES`]. Sampled at our presents, at most every half
-/// second. (VIctoryNVIDIALINUX ab1ec18e7.)
+/// second. (LINUX-NVIDIA-VI ab1ec18e7.)
 struct Shown {
     at: std::time::Instant,
     presents: u32,

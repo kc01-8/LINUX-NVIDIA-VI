@@ -124,7 +124,7 @@ if logs:
             report["note"] += " Frame-time log: MangoHud (%d frames over %d s, %s)." % (len(times), sum(times) / 1000, os.path.basename(logs[-1]))
             print("frame-time log: %d frames, %.0f s, average %.1f fps" % (len(times), sum(times) / 1000, len(times) * 1000 / sum(times)))
 json.dump(report, open(os.path.join(out, "report.json"), "w"), indent=1)
-note = "RAM: %.1f GB | VRAM: %.1f GB | FPS: %s | 4K | %s\nhttps://github.com/kc01-8/VIctoryNVIDIALINUX" % (ram, vram, avg, pc)
+note = "RAM: %.1f GB | VRAM: %.1f GB | FPS: %s | 4K | %s\nhttps://github.com/kc01-8/LINUX-NVIDIA-VI" % (ram, vram, avg, pc)
 open(os.path.join(out, "post-note.txt"), "w").write(note + "\n")
 print("run folder:", run)
 print("in the world: %d s (the Lab wants 300 or more); fps lines %d" % (in_world, len(fps)))

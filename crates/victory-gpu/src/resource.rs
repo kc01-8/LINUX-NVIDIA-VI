@@ -2390,7 +2390,7 @@ pub(crate) fn targets_room_kept(memory: Option<[u64; 4]>) -> u64 {
     // on Series X, under half of 3,072, so 1.4 to 2.0 GB stayed kept through
     // the intro cutscene, up to 17,058 textures waited (the oldest 773
     // frames) and objects there were black; with 1,536 the oldest waited 64
-    // frames there and they were textured (VIctoryNVIDIALINUX runs 135-136,
+    // frames there and they were textured (LINUX-NVIDIA-VI runs 135-136,
     // RTX 3080 Ti, 2026-11-30). Quality mode is not measured.
     static SMALL_TARGETS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let small_targets = *SMALL_TARGETS.get_or_init(|| {

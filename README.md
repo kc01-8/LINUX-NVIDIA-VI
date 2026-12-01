@@ -8,7 +8,7 @@
 
 <div align="center">
 
-# VIctoryNVIDIALINUX
+# LINUX-NVIDIA-VI
 
 **Running an Xbox Series title on an NVIDIA GeForce card under Linux and Proton.**
 
@@ -110,20 +110,20 @@ Upstream:
   so it cannot go there as a pull request of this fork's own changes.
 
 Every number here comes from a recorded run; each run is in
-[docs/kc-linux-status.md](https://github.com/kc01-8/VIctoryNVIDIALINUX/blob/kc/trustno1/docs/kc-linux-status.md)
+[docs/kc-linux-status.md](https://github.com/kc01-8/LINUX-NVIDIA-VI/blob/kc/trustno1/docs/kc-linux-status.md)
 (runs 33–165) and in `kc/nvidia`'s
-[status doc](https://github.com/kc01-8/VIctoryNVIDIALINUX/blob/kc/nvidia/docs/kc-linux-status.md)
+[status doc](https://github.com/kc01-8/LINUX-NVIDIA-VI/blob/kc/nvidia/docs/kc-linux-status.md)
 (runs 3–32).
 
 ## Branches
 
 | Branch | What it is |
 |---|---|
-| [`kc/trustno1`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/trustno1) | **The main work from 2026-11-30.** trustno1's latest tree (41adb5516 with #2776), brought in as content on top of `kc/foxhound`'s history (no BCPack tables, no downloaders), with this fork's Linux work on it. Faster than `kc/foxhound` from run 158 on |
-| [`kc/foxhound`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/foxhound) | The main work until 2026-11-30: foxhound's tree (v0.8.1, itself from trustno1's), with this fork's Linux work on it (runs 33–136) |
-| [`kc/nvidia`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/nvidia) | The first line: hyphennn's NVIDIA fork with the same Linux work, and the history of runs 3–32 |
-| [`kc/linux`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/linux) | The Linux work on top of upstream VIctory |
-| [`kc/hlsl-probe`](https://github.com/kc01-8/VIctoryNVIDIALINUX/tree/kc/hlsl-probe) | `kc/linux` plus the HLSL helper test |
+| [`kc/trustno1`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/trustno1) | **The main work from 2026-11-30.** trustno1's latest tree (41adb5516 with #2776), brought in as content on top of `kc/foxhound`'s history (no BCPack tables, no downloaders), with this fork's Linux work on it. Faster than `kc/foxhound` from run 158 on |
+| [`kc/foxhound`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/foxhound) | The main work until 2026-11-30: foxhound's tree (v0.8.1, itself from trustno1's), with this fork's Linux work on it (runs 33–136) |
+| [`kc/nvidia`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/nvidia) | The first line: hyphennn's NVIDIA fork with the same Linux work, and the history of runs 3–32 |
+| [`kc/linux`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/linux) | The Linux work on top of upstream VIctory |
+| [`kc/hlsl-probe`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/hlsl-probe) | `kc/linux` plus the HLSL helper test |
 | `main` | Upstream VIctory plus this README |
 
 ---
@@ -225,7 +225,7 @@ The prefix's shader cache is empty: compiled pipelines are not reused from one r
 - **NVIDIA's 620 drivers can freeze the desktop or crash the kernel.** After `NVRM: intermapRegisterDmaMapping: Failed to insert new mapping node` (`journalctl -k`), the driver can loop holding its lock when a process exits (run 26), or fault and dereference a NULL pointer in `btreeUnlink` mid-run, which needs a reboot (run 124: 30 such lines in 5 s, then Xid 31) ([open-gpu-kernel-modules#1540](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1540), fix in [#1542](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1542)). Every run here logs 1–3 such lines; a burst is what kills it. Other Proton games hit it too. Low memory and many buffers made and freed make it likelier. **Save your work before a run.**
 - **Until dc4cd5d8a no hole of title memory was known under Wine**: Wine's ntdll does not answer the query that tells a placeholder, so the uncommitted blocks of title memory were asked about at every asking, 12,500–13,400 questions a frame, and threads spent 50–95 ms a frame (all of them together) waiting for the guards' lock (run 130). Now the runtime tells the watch of each placeholder it makes, and where the host does not answer, the watch goes by that and by what `VirtualQuery` shows (reserved private memory without access); the log says so once ("those the runtime made are known from its own notes"). The 4 watch tests that failed only under Wine pass on stock Proton (63 of 63 watch and in-place tests). A title run with it is next. trustno1's tree has had the same idea since [ee85549b4](https://github.com/trustno1-coder/VIctory-NVIDIA/commit/ee85549b43c63317851bf6799a9285a3a6f5a4de) (Dominik Fuchs, 11-28: 18.6 → 20.5 fps in the prologue on Proton, RTX 4090), which this tree, from foxhound's, did not carry; ours also asks the host what is at the block now (a view in a placeholder's place, or memory freed, is no hole kept). The ntdll fix (closed [ValveSoftware/wine#385](https://github.com/ValveSoftware/wine/pull/385)) makes Wine answer the query itself.
 - **The built-in sampling profiler crashes the title under Wine** (`VICTORY_PROFILE`): it suspends the title's threads to read their stacks (runs 101 and 128). `perf stat` reaches the wineserver; `perf record` of the sandboxed processes is refused at `perf_event_paranoid` 2.
-- **An NVRM Xid 109 (CTX SWITCH TIMEOUT)**, once in nine runs with `VKD3D_CONFIG=no_descriptor_heap` (run 159, with frame generation, 210 s in; the watchdog stopped it, the desktop stayed up). Another user's report of the same Xid on the same driver came with that switch as well; none in some 150 runs on the descriptor-heap path. Keeping that path and making a pipeline for each static sampler first did not keep the cache (runs 162–163). trustno1's Linux notes stopped Xid 13 and 109 on an RTX 4090 with `VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains` (Marvisak/VIctory#542: a 32-bit buffer offset wraps); not tried here yet. On an RTX 4060 Ti 16 GB with the same driver ([#2](https://github.com/kc01-8/VIctoryNVIDIALINUX/issues/2), 13 runs of `kc/trustno1` with that extension off): three Xid 109 on the stock wineserver, none in a 27.5-minute run on Wine's tree of views (one run, so a hint, not proof); Xid 31 at one address in both runs on the descriptor-heap path; Xid 13 at one address both times `VICTORY_TEXTURE_ROOM_PERCENT` was moved off 85.
+- **An NVRM Xid 109 (CTX SWITCH TIMEOUT)**, once in nine runs with `VKD3D_CONFIG=no_descriptor_heap` (run 159, with frame generation, 210 s in; the watchdog stopped it, the desktop stayed up). Another user's report of the same Xid on the same driver came with that switch as well; none in some 150 runs on the descriptor-heap path. Keeping that path and making a pipeline for each static sampler first did not keep the cache (runs 162–163). trustno1's Linux notes stopped Xid 13 and 109 on an RTX 4090 with `VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains` (Marvisak/VIctory#542: a 32-bit buffer offset wraps); not tried here yet. On an RTX 4060 Ti 16 GB with the same driver ([#2](https://github.com/kc01-8/LINUX-NVIDIA-VI/issues/2), 13 runs of `kc/trustno1` with that extension off): three Xid 109 on the stock wineserver, none in a 27.5-minute run on Wine's tree of views (one run, so a hint, not proof); Xid 31 at one address in both runs on the descriptor-heap path; Xid 13 at one address both times `VICTORY_TEXTURE_ROOM_PERCENT` was moved off 85.
 - **The F1 menu shows `victory play`'s settings**, which `kc-run.sh` does not read: under `kc-run.sh` set switches in the profile or the environment.
 - **A rare crash in the title's own code about 47 s in** (runs 132 and 160, twice in some 30 runs, in the same function), with nothing in our log beside it.
 - **An Xid 31 when a run is stopped** (`FAULT_PDE`, the same address from run to run): the card still runs the process's work as it is torn down. Not a fault of the run before it.
@@ -407,7 +407,7 @@ since. `WARM=1` makes every pipeline first. Details and what is still open: the 
   repository does not carry them (not in its history either). Supply them
   from material you are entitled to use as one file, `bcpack-tables.bin`
   (77,982 bytes, SHA-256 `1f1d4760…c36b`, in full in
-  [docs/asset-policy.md](https://github.com/kc01-8/VIctoryNVIDIALINUX/blob/kc/foxhound/docs/asset-policy.md)),
+  [docs/asset-policy.md](https://github.com/kc01-8/LINUX-NVIDIA-VI/blob/kc/foxhound/docs/asset-policy.md)),
   beside `victory.exe` or named by `VICTORY_BCPACK_TABLES`. Without them
   those textures stay empty.
 - **Memory.** Plan for 12–14 GB with the `linux-foxhound` profile, more in
@@ -532,7 +532,7 @@ and missing output.
 How this fork works, so that you can pick it up where it is.
 
 **Rules that are not negotiable.**
-- **Nothing from the title, ever.** That means no dumps, shaders, shader dumps, logs of real runs or screenshots in git. The pre-commit hook is an allowlist ([asset policy](https://github.com/kc01-8/VIctoryNVIDIALINUX/blob/kc/foxhound/docs/asset-policy.md)), and `cargo xtask policy` checks the whole tree. The title's name stays out of code, comments and commit messages.
+- **Nothing from the title, ever.** That means no dumps, shaders, shader dumps, logs of real runs or screenshots in git. The pre-commit hook is an allowlist ([asset policy](https://github.com/kc01-8/LINUX-NVIDIA-VI/blob/kc/foxhound/docs/asset-policy.md)), and `cargo xtask policy` checks the whole tree. The title's name stays out of code, comments and commit messages.
 - **GPL-3.0-or-later.** Code taken from another fork keeps its author in the commit and says where it came from.
 - **No network path.** The title stays offline, and nothing is downloaded at run time.
 
@@ -556,7 +556,7 @@ How this fork works, so that you can pick it up where it is.
 - **Mind the driver.** On NVIDIA's 620 drivers, keep runs under a memory cap. Watch `journalctl -k` for the mapping error above, and restart before more runs if it shows.
 
 **Credit.** If you build on this work, keep the GPL notices and credit
-**VIctoryNVIDIALINUX by [kc01-8](https://github.com/kc01-8)** with the
+**LINUX-NVIDIA-VI by [kc01-8](https://github.com/kc01-8)** with the
 projects below.
 
 ## Credits
@@ -567,7 +567,7 @@ projects below.
 - **[trustno1-coder/VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA)**
   and those who sent it pull requests: the base of `kc/foxhound`, with its
   history kept. Their own credits are in
-  [docs/README-trustno1.md](https://github.com/kc01-8/VIctoryNVIDIALINUX/blob/kc/foxhound/docs/README-trustno1.md).
+  [docs/README-trustno1.md](https://github.com/kc01-8/LINUX-NVIDIA-VI/blob/kc/foxhound/docs/README-trustno1.md).
 - **[foxhound](https://github.com/readmet3xt-lab/foxhound)** by
   readmet3xt-lab and its contributors (0.2.0-pre.5, v0.8 and v0.8.1 brought
   over here: JokerAttack, edsuuu, MrEjecutor, Dilim0n, Jineggegg, tv7,
@@ -592,7 +592,7 @@ projects below.
   **[Proton](https://github.com/ValveSoftware/Proton)** and
   **[umu-launcher](https://github.com/Open-Wine-Components/umu-launcher)**,
   which make Direct3D 12 on Linux possible at all.
-- **This fork, VIctoryNVIDIALINUX:** [kc01-8](https://github.com/kc01-8),
+- **This fork, LINUX-NVIDIA-VI:** [kc01-8](https://github.com/kc01-8),
   with [Claude Code](https://claude.com/claude-code) (Claude Opus 5.5,
   Anthropic).
 
