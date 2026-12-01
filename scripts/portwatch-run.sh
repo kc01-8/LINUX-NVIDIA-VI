@@ -34,7 +34,11 @@ chmod +x "$wrap/umu-run"
   start=$(date +%s); shots=" ${SHOTS:-} "
   while kill -0 "$pid" 2>/dev/null; do
     s=$(( $(date +%s) - start ))
-    echo "$s $(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1)" >> "$out/memory.txt"
+    # The game's own memory, as the build's F3 panel counts it: RAM = Pss_Anon + Pss_Shmem of the process (each page
+    # once); VRAM = what nvidia-smi books to the process (the whole card's use is the last column, for reference).
+    ram=$(awk '/^Pss_Anon:|^Pss_Shmem:/ {k += $2} END {print int(k/1024)}' /proc/$pid/smaps_rollup 2>/dev/null)
+    vproc=$(nvidia-smi --query-compute-apps=pid,used_memory --format=csv,noheader,nounits | awk -F', ' -v p=$pid '$1 == p {print $2}')
+    echo "$s ${ram:-0} ${vproc:-0} $(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1)" >> "$out/memory.txt"
     for at in $shots; do
       if (( s >= at )); then
         gw=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" | grep -E '^gamescope-[0-9]+$' | head -1)
@@ -77,12 +81,12 @@ for line in open(os.path.join(run, "victory.log"), errors="replace"):
     if f and (t - t0).total_seconds() >= world_at:
         fps.append(float(f.group(1)))
 mem = [l.split() for l in open(os.path.join(out, "memory.txt"))] if os.path.exists(os.path.join(out, "memory.txt")) else []
-vram = max((int(m[-1]) for m in mem if len(m) >= 2), default=0) / 1024
 secs = int(mem[-1][0]) if mem else 0
-# RAM: the run's memory that can't be dropped (anon + shmem + kernel in kc-run's mem-cg.csv), not the process's RSS:
-# the title's memory is mapped more than once (windows over the page pool), so RSS counts it twice or more.
-cg = [l.split() for l in open(os.path.join(run, "mem-cg.csv"))][1:] if os.path.exists(os.path.join(run, "mem-cg.csv")) else []
-ram = max((int(c[2]) + int(c[4]) + int(c[5]) for c in cg if len(c) > 5 and c[2].isdigit()), default=0) / 1024
+# The game process's own RAM (Pss: the page pool's windows map pages more than once, so RSS would count them twice)
+# and its own VRAM, peaks; the whole card's use only when the process wasn't listed.
+mem = [m for m in mem if len(m) == 4]
+ram = max((int(m[1]) for m in mem), default=0) / 1024
+vram = max((int(m[2]) for m in mem), default=0) / 1024 or max((int(m[3]) for m in mem), default=0) / 1024
 meta = open(os.path.join(run, "meta.txt"), errors="replace").read()
 crashed = os.path.exists(os.path.join(run, "crashes.log")) and os.path.getsize(os.path.join(run, "crashes.log")) > 0
 avg = round(sum(fps) / len(fps), 1) if fps else None
