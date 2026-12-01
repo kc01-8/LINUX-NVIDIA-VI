@@ -5,7 +5,7 @@
 # Settings: portwatch-config.sh at the repo root (copy portwatch-config.example.sh), or PORTWATCH_CONFIG=<file>.
 # Usage: scripts/portwatch-run.sh [name]   (output: ~/.local/share/victory/portwatch/<name or UTC time>/)
 # Nothing is sent anywhere: post the screenshot and send the form yourself.
-set -euo pipefail
+set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 cfg=${PORTWATCH_CONFIG:-$root/portwatch-config.sh}
 [[ -f $cfg ]] || { echo "no $cfg: copy portwatch-config.example.sh to portwatch-config.sh and fill it in" >&2; exit 1; }
@@ -23,18 +23,18 @@ wrap=$(mktemp -d); trap 'rm -rf "$wrap"' EXIT
 umu=$(command -v umu-run)
 cat > "$wrap/umu-run" <<W
 #!/bin/bash
-exec gamescope -w $OUT_W -h $OUT_H -W $WIN_W -H $WIN_H ${GAMESCOPE_ARGS:-} -- "$umu" "\$@"
+exec gamescope -w $OUT_W -h $OUT_H -W $WIN_W -H $WIN_H ${GAMESCOPE_ARGS:-} ${MANGOHUD_LOG:+--mangoapp} -- "$umu" "\$@"
 W
 chmod +x "$wrap/umu-run"
 
-# Screenshots and memory samples while the title runs. gamescopectl needs gamescope's socket on the host side
+# Screenshots and card-memory samples while the title runs. gamescopectl needs gamescope's socket on the host side
 # (the title's own environment names the path inside Proton's runtime container).
 (
   until pid=$(pgrep -f '^Z:.*victory\.exe run ' | head -1); [[ -n $pid ]]; do sleep 1; done
   start=$(date +%s); shots=" ${SHOTS:-} "
   while kill -0 "$pid" 2>/dev/null; do
     s=$(( $(date +%s) - start ))
-    echo "$s $(awk '/VmRSS/ {print int($2/1024)}' /proc/$pid/status 2>/dev/null) $(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1)" >> "$out/memory.txt"
+    echo "$s $(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | head -1)" >> "$out/memory.txt"
     for at in $shots; do
       if (( s >= at )); then
         gw=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" | grep -E '^gamescope-[0-9]+$' | head -1)
@@ -52,13 +52,16 @@ env PATH="$wrap:$PATH" VICTORY_EXE="$VICTORY_EXE" \
   VICTORY_NATIVE_1440P=0 VICTORY_DLSS=1 VICTORY_DLSS_MODE=quality WINEDLLOVERRIDES=nvngx_update.exe=d \
   ${VICTORY_STREAMLINE_DIR:+VICTORY_STREAMLINE_DIR="$VICTORY_STREAMLINE_DIR"} \
   VICTORY_TEXTURE_ROOM_PERCENT="$VICTORY_TEXTURE_ROOM_PERCENT" VICTORY_CARD_ROOM_FOR_TARGETS_MB="$VICTORY_CARD_ROOM_FOR_TARGETS_MB" \
-  VICTORY_PANEL=1 VICTORY_KEYS=18:Enter \
+  VICTORY_PANEL=1 VICTORY_KEYS=18:Enter VICTORY_PIPELINE_WORKERS=${VICTORY_PIPELINE_WORKERS:-4} \
+  ${MANGOHUD_LOG:+MANGOHUD_CONFIG="fps,frametime,position=top-right,output_folder=$out,autostart_log=$WORLD_AT,log_duration=$((SECS - WORLD_AT - 10)),log_interval=0"} \
   "$root/scripts/kc-run.sh" --profile linux-foxhound --mem-max "$MEM_MAX" --watchdog --timeout "$SECS" \
   ${VKD3D:+--vkd3d "$VKD3D"} "$TITLE_EXE" > "$out/console.txt" 2>&1 || true
 wait $watcher 2>/dev/null || true
 run=$(ls -dt "${XDG_DATA_HOME:-$HOME/.local/share}"/victory/runs/*/ | head -1)
 [[ $run != "$prev" ]] || { echo "no run folder was made; see $out/console.txt" >&2; exit 1; }
 
+# mangoapp writes its log when gamescope ends: give it up to 30 s.
+if [[ -n ${MANGOHUD_LOG:-} ]]; then for _ in $(seq 15); do ls "$out"/*_summary.csv >/dev/null 2>&1 && break; sleep 2; done; fi
 python3 -I - "$run" "$out" "$WORLD_AT" "${PC:-}" <<'PY'
 import datetime, json, os, re, sys
 run, out, world_at, pc = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
@@ -74,9 +77,12 @@ for line in open(os.path.join(run, "victory.log"), errors="replace"):
     if f and (t - t0).total_seconds() >= world_at:
         fps.append(float(f.group(1)))
 mem = [l.split() for l in open(os.path.join(out, "memory.txt"))] if os.path.exists(os.path.join(out, "memory.txt")) else []
-ram = max((int(m[1]) for m in mem if len(m) == 3), default=0) / 1024
-vram = max((int(m[2]) for m in mem if len(m) == 3), default=0) / 1024
+vram = max((int(m[-1]) for m in mem if len(m) >= 2), default=0) / 1024
 secs = int(mem[-1][0]) if mem else 0
+# RAM: the run's memory that can't be dropped (anon + shmem + kernel in kc-run's mem-cg.csv), not the process's RSS:
+# the title's memory is mapped more than once (windows over the page pool), so RSS counts it twice or more.
+cg = [l.split() for l in open(os.path.join(run, "mem-cg.csv"))][1:] if os.path.exists(os.path.join(run, "mem-cg.csv")) else []
+ram = max((int(c[2]) + int(c[4]) + int(c[5]) for c in cg if len(c) > 5 and c[2].isdigit()), default=0) / 1024
 meta = open(os.path.join(run, "meta.txt"), errors="replace").read()
 crashed = os.path.exists(os.path.join(run, "crashes.log")) and os.path.getsize(os.path.join(run, "crashes.log")) > 0
 avg = round(sum(fps) / len(fps), 1) if fps else None
@@ -92,6 +98,20 @@ report = {
             "ray tracing off. %d s in the world; fps from the build's frame lines over that time. Automated run, "
             "no character control." % (3840, 2160, in_world),
 }
+# MangoHud's log (MANGOHUD_LOG=1, through gamescope's --mangoapp: MangoHud as a layer in the title's own Vulkan
+# ended runs 190 and 191 in NVRM Xid 109; mangoapp reads gamescope's frame timings from outside): one row a frame; the Lab's API takes the frame times as {app, times, kinds}.
+import glob
+logs = sorted(p for p in glob.glob(os.path.join(out, "*.csv")) if not p.endswith("_summary.csv"))
+if logs:
+    rows = [l.rstrip("\n").split(",") for l in open(logs[-1], errors="replace")]
+    head = next((i for i, r in enumerate(rows) if "frametime" in r), None)
+    if head is not None:
+        col = rows[head].index("frametime")
+        times = [round(float(r[col]), 2) for r in rows[head + 1:] if len(r) > col and r[col].replace(".", "", 1).isdigit() and 0 < float(r[col]) < 5000]
+        if len(times) >= 300 and sum(times) >= 60000:
+            report["log"] = {"app": "victory.exe", "times": times, "kinds": ""}
+            report["note"] += " Frame-time log: MangoHud (%d frames over %d s, %s)." % (len(times), sum(times) / 1000, os.path.basename(logs[-1]))
+            print("frame-time log: %d frames, %.0f s, average %.1f fps" % (len(times), sum(times) / 1000, len(times) * 1000 / sum(times)))
 json.dump(report, open(os.path.join(out, "report.json"), "w"), indent=1)
 note = "RAM: %.1f GB | VRAM: %.1f GB | FPS: %s | 4K | %s\nhttps://github.com/kc01-8/VIctoryNVIDIALINUX" % (ram, vram, avg, pc)
 open(os.path.join(out, "post-note.txt"), "w").write(note + "\n")

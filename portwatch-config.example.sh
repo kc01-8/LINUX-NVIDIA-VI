@@ -14,6 +14,11 @@ WIN_W=2560 WIN_H=1440
 # Extra gamescope options, e.g. --mangoapp for MangoHud's overlay (needs mangohud). Empty: the build's own F3 panel.
 GAMESCOPE_ARGS=""
 
+# MangoHud frame-time log (needs mangohud; gamescope's --mangoapp, not the in-game layer, which hung the card
+# with Xid 109 in runs 190-191): one row a frame from WORLD_AT on, attached to report.json for the
+# Lab's "frame-time log" (it adds points). Its fps counter shows in the screenshots too. Empty: no log.
+MANGOHUD_LOG=1
+
 # Run length and screenshots (seconds after the title starts). The Lab counts a report for less under 5 minutes in
 # the world; on a 3080 Ti the world shows about 130 s in.
 SECS=500
@@ -21,7 +26,7 @@ SHOTS="200 300 400 480"
 WORLD_AT=130
 
 # Memory: kc-run's cap for the run, and how much of the card textures and render targets may take. On a 12 GB card
-# 4K output fills it: 65 and 1536 kept run 189 (500 s) under 17.2 GB; the profile's own values are 85 and 3072.
+# 4K output fills it: 65 and 1536 kept run 189 (500 s) under 17.2 GB.
 MEM_MAX=18G
 VICTORY_TEXTURE_ROOM_PERCENT=65
 VICTORY_CARD_ROOM_FOR_TARGETS_MB=1536

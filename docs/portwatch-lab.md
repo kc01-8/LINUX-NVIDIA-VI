@@ -16,6 +16,10 @@ and 3840x2160 screenshots with an fps overlay, posted in its Fluxer server's #ev
    `version`), and `post-note.txt` (`RAM | VRAM | FPS | 4K | your PC` and the repo link, for the screenshot post).
 4. Post a screenshot in #evidence, then send the form with the message link. The script sends nothing.
 
+Frame-time log: with `MANGOHUD_LOG=1` gamescope runs MangoHud as `--mangoapp` (outside the title) and logs one row a
+frame from `WORLD_AT`; `report.json` carries those frame times as the form's log. `VICTORY_PIPELINE_WORKERS=4` (the
+script's default) matters: runs without it hung the card (Xid 109) three times in a row.
+
 Overlay: the build's own F3 panel (`VICTORY_PANEL=1`) shows the frame rate in the screenshot. With MangoHud
 installed, `GAMESCOPE_ARGS=--mangoapp` adds MangoHud's overlay instead.
 
@@ -26,6 +30,8 @@ installed, `GAMESCOPE_ARGS=--mangoapp` adds MangoHud's overlay instead.
 | 186 | profile defaults (textures 85 %, render-target reserve 3,072 MB) | stopped by the 18 GB memory cap at ~135 s: the card full, ~4.5 GB of driver memory in system RAM |
 | 188 | textures 70 %, reserve 1,536 MB, 200 s | the world at ~130 s, 9.3 fps there; 11.4 GB VRAM, 15.9 GB RAM peak |
 | 189 | textures 65 %, reserve 1,536 MB, 500 s | full 500 s, ~6 minutes in the world at 9.3 fps (frame lines up to 18); 11.9 GB VRAM, 17.1 GB RAM peak |
+| 190–192 | MangoHud (layer, then gamescope's mangoapp), no `VICTORY_PIPELINE_WORKERS` | all three ended in NVRM Xid 109 (a GPU hang; the watchdog stopped them) |
+| 193 | as 189 + mangoapp log, `VICTORY_PIPELINE_WORKERS=4` | full 500 s, ~6 minutes in the world, 8.7 fps over 3,140 logged frames; 11.6 GB VRAM, 16.9 GB RAM |
 
 ## Why it looks worse, and takes longer to look right, than a 1440p run
 
