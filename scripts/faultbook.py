@@ -57,6 +57,9 @@ def book(path, freq):
     print("== %s: %d records" % (path, len(rs)))
     if not rs:
         return
+    # The writer reads the counter before locking the book, so a thread can
+    # append an earlier event after a later one. Keep file order for equal ticks.
+    rs.sort(key=lambda r: r[0])
     us = lambda ticks: ticks * 1e6 / freq
     frames = [r for r in rs if r[5] == 0]
     if frames:
