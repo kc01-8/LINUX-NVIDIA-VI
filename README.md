@@ -232,17 +232,35 @@ The prefix's shader cache is empty: compiled pipelines are not reused from one r
 
 ## What's next
 
-**The major issues now (2026-11-30, runs 158-179):**
+**The major issues now (2026-11-30, runs 158-185):**
 
 - **The CPU sets the frame rate, not the card.** The card is busy 3-11 ms of
   a 50-60 ms frame. 60 shown with frame generation needs about 30 rendered;
   play renders about 19.5 (run 158), 35.8-37.4 shown with FSR 3 frame
-  generation (runs 159 and 161). The largest part of the frame, 25-39 ms, is
-  the title's own threads outside victory's spans, and what they wait on is
-  not known yet.
-- **Too many worker threads for the cores.** Threads woken but waiting for a
-  core cost 3-8 ms a frame: the profile runs 12 list, 8 under and 6 landing
-  workers on 16 hardware threads.
+  generation (runs 159 and 161).
+- **Found: the "title's own" 25-39 ms is a wait for a fence (runs 183-185).**
+  The timeline now samples every title thread. 85 % of their samples sit in
+  `WaitForSingleObject`, 2 % in the title's code. The thread on the chain
+  spins (`monitorx`/`mwaitx`, then `Sleep(0)`) on a D3D12 fence's value in
+  memory; a poll of memory has no event, so the timeline counted it as the
+  title's. The relay sets that fence at the end of each landing, a median
+  1.1 ms (p90 5.6 ms) after the card is done. Per frame the landing's merge
+  takes 5-7.5 ms on the relay's path (16-26 ms over all threads), and 13-24
+  ms of the threads' time is opening or noting the write watch's guards, not
+  copying. **Open:** the chain is card, then landing, then fence, then title:
+  cut the guard work in the merge (`land.rs` `piece_at`, `Notes::flush`,
+  `watch::landing`/`landed_beside`), or set a fence as soon as the bytes the
+  title reads behind it have landed.
+- **Fixed: threads waiting for a core came from processor numbering (run
+  182).** The title pins its threads by Windows numbers, a core's two
+  threads side by side; Linux, and so Wine, numbers every core's second
+  thread after all the first ones (on 8 cores, 8 is core 0's second thread).
+  Its 0-7 and 8-12 put 19 of its threads on 5 cores while 3 stood idle. The
+  title's numbers are now mapped core by core (`kernel.rs`
+  `order_fast_first`): "woken, not running" went from 4-8 ms to 1.1 ms a
+  frame, and the title's threads waited for a core 0.39 of their running
+  time instead of 0.49. **Open:** the fps in play with it, once a run gets
+  past the memory guard.
 - **Memory stops runs at the first scene load.** When the card's own use
   reaches its budget (about 10 GB), vkd3d-proton falls back to the PC's memory
   ("Memory allocation failed, falling back to system memory" in Proton's log)
