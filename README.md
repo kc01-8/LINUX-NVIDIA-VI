@@ -427,6 +427,7 @@ it first and adjust it to your machine.
 
 ```sh
 bash tests/proton-launcher.sh   # the launcher's argument and path handling; no Wine
+bash tests/kc-run-watchdog.sh   # Xid handling with a synthetic journal and scope
 ./tests/proton-smoke.sh         # a synthetic title under real Proton; expects exit 42
 ```
 
@@ -447,6 +448,10 @@ set -a; . profiles/linux-foxhound.env; set +a
 ./scripts/victory-proton.sh "/path/to/your/dump/title.exe"             # map and bind only
 ./scripts/victory-proton.sh "/path/to/your/dump/title.exe" --execute   # run it
 ```
+
+If the kernel journal is unreadable, `kc-run.sh` records that in `xid.log`.
+The watchdog uses the run scope and log files to check for CPU inactivity
+and missing output.
 
 - **DLSS** (the user's own NVIDIA files, nothing fetched): a folder with
   Streamline's `sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll` (and
