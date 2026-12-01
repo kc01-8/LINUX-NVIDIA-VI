@@ -225,7 +225,8 @@ The prefix's shader cache is empty: compiled pipelines are not reused from one r
 - **NVIDIA's 620 drivers can freeze the desktop or crash the kernel.** After `NVRM: intermapRegisterDmaMapping: Failed to insert new mapping node` (`journalctl -k`), the driver can loop holding its lock when a process exits (run 26), or fault and dereference a NULL pointer in `btreeUnlink` mid-run, which needs a reboot (run 124: 30 such lines in 5 s, then Xid 31) ([open-gpu-kernel-modules#1540](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1540), fix in [#1542](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1542)). Every run here logs 1–3 such lines; a burst is what kills it. Other Proton games hit it too. Low memory and many buffers made and freed make it likelier. **Save your work before a run.**
 - **Until dc4cd5d8a no hole of title memory was known under Wine**: Wine's ntdll does not answer the query that tells a placeholder, so the uncommitted blocks of title memory were asked about at every asking, 12,500–13,400 questions a frame, and threads spent 50–95 ms a frame (all of them together) waiting for the guards' lock (run 130). Now the runtime tells the watch of each placeholder it makes, and where the host does not answer, the watch goes by that and by what `VirtualQuery` shows (reserved private memory without access); the log says so once ("those the runtime made are known from its own notes"). The 4 watch tests that failed only under Wine pass on stock Proton (63 of 63 watch and in-place tests). A title run with it is next. trustno1's tree has had the same idea since [ee85549b4](https://github.com/trustno1-coder/VIctory-NVIDIA/commit/ee85549b43c63317851bf6799a9285a3a6f5a4de) (Dominik Fuchs, 11-28: 18.6 → 20.5 fps in the prologue on Proton, RTX 4090), which this tree, from foxhound's, did not carry; ours also asks the host what is at the block now (a view in a placeholder's place, or memory freed, is no hole kept). The ntdll fix (closed [ValveSoftware/wine#385](https://github.com/ValveSoftware/wine/pull/385)) makes Wine answer the query itself.
 - **The built-in sampling profiler crashes the title under Wine** (`VICTORY_PROFILE`): it suspends the title's threads to read their stacks (runs 101 and 128). `perf stat` reaches the wineserver; `perf record` of the sandboxed processes is refused at `perf_event_paranoid` 2.
-- **An NVRM Xid 109 (CTX SWITCH TIMEOUT)**, once in nine runs with `VKD3D_CONFIG=no_descriptor_heap` (run 159, with frame generation, 210 s in; the watchdog stopped it, the desktop stayed up). Another user's report of the same Xid on the same driver came with that switch as well; none in some 150 runs on the descriptor-heap path. Keeping that path and making a pipeline for each static sampler first did not keep the cache (runs 162–163). trustno1's Linux notes stopped Xid 13 and 109 on an RTX 4090 with `VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains` (Marvisak/VIctory#542: a 32-bit buffer offset wraps); not tried here yet.
+- **An NVRM Xid 109 (CTX SWITCH TIMEOUT)**, once in nine runs with `VKD3D_CONFIG=no_descriptor_heap` (run 159, with frame generation, 210 s in; the watchdog stopped it, the desktop stayed up). Another user's report of the same Xid on the same driver came with that switch as well; none in some 150 runs on the descriptor-heap path. Keeping that path and making a pipeline for each static sampler first did not keep the cache (runs 162–163). trustno1's Linux notes stopped Xid 13 and 109 on an RTX 4090 with `VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains` (Marvisak/VIctory#542: a 32-bit buffer offset wraps); not tried here yet. On an RTX 4060 Ti 16 GB with the same driver ([#2](https://github.com/kc01-8/VIctoryNVIDIALINUX/issues/2), 13 runs of `kc/trustno1` with that extension off): three Xid 109 on the stock wineserver, none in a 27.5-minute run on Wine's tree of views (one run, so a hint, not proof); Xid 31 at one address in both runs on the descriptor-heap path; Xid 13 at one address both times `VICTORY_TEXTURE_ROOM_PERCENT` was moved off 85.
+- **The F1 menu shows `victory play`'s settings**, which `kc-run.sh` does not read: under `kc-run.sh` set switches in the profile or the environment.
 - **A rare crash in the title's own code about 47 s in** (runs 132 and 160, twice in some 30 runs, in the same function), with nothing in our log beside it.
 - **An Xid 31 when a run is stopped** (`FAULT_PDE`, the same address from run to run): the card still runs the process's work as it is torn down. Not a fault of the run before it.
 - **An occasional stop** (4 in about 35 runs, 76–145 s in): the whole process still, a title thread in `VirtualProtect` in our guards and others in `VirtualAlloc` for 20 s and more (run 126). The hang watcher now writes every thread's Unix side too (system call, futex and its owner), to name the thread holding Wine's lock.
@@ -427,10 +428,18 @@ it first and adjust it to your machine.
 
 ```sh
 bash tests/proton-launcher.sh   # the launcher's argument and path handling; no Wine
+bash tests/kc-run-watchdog.sh   # Xid handling with a synthetic journal and scope
+bash tests/kc-run-default.sh    # the default profile and optional compiler lookup with fake UMU
+bash tests/kc-run.sh            # run folder and vkd3d bundle checks; no Wine
 ./tests/proton-smoke.sh         # a synthetic title under real Proton; expects exit 42
 ```
 
 ### Run the title
+
+`scripts/kc-run.sh` uses the empty `profiles/default.env` when you omit
+`--profile`. Use `--profile linux-foxhound` to apply this fork's tuning.
+With a prebuilt `victory.exe`, you can launch even if `kc-env.sh` warns
+that LLVM-MinGW is missing. Set `VICTORY_EXE` to the path of that build.
 
 ```sh
 export VICTORY_DXC=/path/to/dxc
@@ -447,6 +456,10 @@ set -a; . profiles/linux-foxhound.env; set +a
 ./scripts/victory-proton.sh "/path/to/your/dump/title.exe"             # map and bind only
 ./scripts/victory-proton.sh "/path/to/your/dump/title.exe" --execute   # run it
 ```
+
+If the kernel journal is unreadable, `kc-run.sh` records that in `xid.log`.
+The watchdog uses the run scope and log files to check for CPU inactivity
+and missing output.
 
 - **DLSS** (the user's own NVIDIA files, nothing fetched): a folder with
   Streamline's `sl.interposer.dll`, `sl.common.dll`, `sl.dlss.dll` (and
@@ -473,8 +486,10 @@ set -a; . profiles/linux-foxhound.env; set +a
   run `../wine/configure --enable-win64 --without-x --without-freetype
   --without-mingw` (Makefile creation may still fail, but `include/config.h`
   is all the server needs), compile `server/*.c` with
-  `-D__WINESRC__ -Iinclude -I../wine/include -I../wine/server` and link
-  them into `wineserver`. Copy the whole `Proton - Experimental` folder,
+  `-D__WINESRC__ -Iinclude -I../wine/include -I../wine/server` (and, for
+  `server/unicode.c`, `-DBINDIR='"/usr/bin"' -DDATADIR='"/usr/share"'`, or it
+  fails on undeclared `BINDIR`/`DATADIR`; thanks to leonpersi, #2) and link
+  them into `wineserver` with `-lm`. Copy the whole `Proton - Experimental` folder,
   replace `files/bin/wineserver` in the copy, and start a run with
   `PROTONPATH=` set to the copy. The server must come from the same Wine
   commit as the Proton, or the client refuses it: protocol 931 for
@@ -524,7 +539,7 @@ How this fork works, so that you can pick it up where it is.
 
   `victory-shader` tests run natively: `cargo test -p victory-shader --lib`.
 - **Don't run `cargo fmt` on `victory-gpu`.** The crate is not rustfmt-clean, and fmt rewrites dozens of files.
-- **Measure, then claim.** Every change here came with a run, recorded in the status doc with what changed and what it did. A run folder (`~/.local/share/victory/runs/<UTC>-<commit>-<profile>/`) holds:
+- **Measure, then claim.** Every change here came with a run, recorded in the status doc with what changed and what it did. A run folder (`~/.local/share/victory/runs/<UTC>-<commit>-<profile>-<suffix>/`) holds:
   - `victory.log`;
   - `mem-cg.csv`: the run's memory each second. Anonymous + shmem + kernel is what cannot be reclaimed, and the kernel part is the driver's pins;
   - `gpu.csv`: `nvidia-smi` each second;
