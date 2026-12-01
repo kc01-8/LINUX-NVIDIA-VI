@@ -51,12 +51,19 @@ chmod +x "$wrap/umu-run"
 ) &
 watcher=$!
 
+# Same settings for the warm-up and the run (the shader cache is keyed by them).
+runenv=(VICTORY_EXE="$VICTORY_EXE" VICTORY_NATIVE_1440P=0 VICTORY_DLSS=1 VICTORY_DLSS_MODE=quality WINEDLLOVERRIDES=nvngx_update.exe=d
+  ${VICTORY_STREAMLINE_DIR:+VICTORY_STREAMLINE_DIR="$VICTORY_STREAMLINE_DIR"}
+  VICTORY_TEXTURE_ROOM_PERCENT="$VICTORY_TEXTURE_ROOM_PERCENT" VICTORY_CARD_ROOM_FOR_TARGETS_MB="$VICTORY_CARD_ROOM_FOR_TARGETS_MB"
+  VICTORY_PIPELINE_WORKERS=${VICTORY_PIPELINE_WORKERS:-4} VICTORY_SUBMIT_SPLIT=${VICTORY_SUBMIT_SPLIT:-1} VICTORY_SWEEP_AHEAD=${VICTORY_SWEEP_AHEAD:-1})
+if [[ -n ${WARM:-} ]]; then
+  # Every pipeline made ahead on this PC's cores, no window (about 20 minutes the first time, after a switch that
+  # changes the cache key again); no watchdog, which waits for frames a warm-up never shows.
+  env "${runenv[@]}" VICTORY_SUBCOMMAND=warm "$root/scripts/kc-run.sh" --dry --profile linux-foxhound --mem-max "$MEM_MAX" \
+    --timeout 3600 ${VKD3D:+--vkd3d "$VKD3D"} "$TITLE_EXE" --jobs "${WARM_JOBS:-$(( $(nproc) - 2 ))}" > "$out/warm.txt" 2>&1 || true
+fi
 prev=$(ls -dt "${XDG_DATA_HOME:-$HOME/.local/share}"/victory/runs/*/ 2>/dev/null | head -1 || true)
-env PATH="$wrap:$PATH" VICTORY_EXE="$VICTORY_EXE" \
-  VICTORY_NATIVE_1440P=0 VICTORY_DLSS=1 VICTORY_DLSS_MODE=quality WINEDLLOVERRIDES=nvngx_update.exe=d \
-  ${VICTORY_STREAMLINE_DIR:+VICTORY_STREAMLINE_DIR="$VICTORY_STREAMLINE_DIR"} \
-  VICTORY_TEXTURE_ROOM_PERCENT="$VICTORY_TEXTURE_ROOM_PERCENT" VICTORY_CARD_ROOM_FOR_TARGETS_MB="$VICTORY_CARD_ROOM_FOR_TARGETS_MB" \
-  VICTORY_PANEL=1 VICTORY_KEYS=18:Enter VICTORY_PIPELINE_WORKERS=${VICTORY_PIPELINE_WORKERS:-4} \
+env PATH="$wrap:$PATH" "${runenv[@]}" VICTORY_PANEL=1 VICTORY_KEYS=18:Enter \
   ${MANGOHUD_LOG:+MANGOHUD_CONFIG="fps,frametime,position=top-right,output_folder=$out,autostart_log=$WORLD_AT,log_duration=$((SECS - WORLD_AT - 10)),log_interval=0"} \
   "$root/scripts/kc-run.sh" --profile linux-foxhound --mem-max "$MEM_MAX" --watchdog --timeout "$SECS" \
   ${VKD3D:+--vkd3d "$VKD3D"} "$TITLE_EXE" > "$out/console.txt" 2>&1 || true

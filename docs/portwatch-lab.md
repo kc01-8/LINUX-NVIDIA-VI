@@ -47,26 +47,35 @@ installed, `GAMESCOPE_ARGS=--mangoapp` adds MangoHud's overlay instead.
 - **gamescope scales the 4K picture down into the window**, which softens it on screen; the screenshots are the
   full 3840x2160 frame.
 
-## Where the 4K frame goes (runs 193-194 against a 1440p run)
+## Where the 4K frame goes (runs 193-198, 2026-12-01)
 
-| | 1440p, DLSS Performance (1280x720 rendered) | 4K, DLSS Quality (2560x1440 rendered) |
-|---|---|---|
-| Card time of the title's lists a frame | 18-33 ms | 85-108 ms |
-| The card's own memory in use / budget | 8.6 / 10.3 GB | 10.0 / 10.0 GB |
-| The PC's memory the card reads | 8.4 GB | 6.4-7.2 GB |
-| Textures on the card | 3.2 GB | 2.4-2.9 GB |
-| Copies of title buffers on the card | 1.1 GB | 1.2 GB, and "0 MB kept" for them once textures fill the card |
-| CPU | the limit (19-21 fps) | 2.5 cores busy on average (run 194's first 146 s), waiting for the card |
+Measured, not guessed: `nvidia-smi dmon -s ut` beside the runs, the layer's card meter with
+`VICTORY_CARD_METER_PIPELINES=1`, and the memory lines of the log.
 
-The card's time grows about four times with four times the pixels, while the PC memory it reads does not grow:
-at this rule the card is the limit, not the CPU and not the bus. An RTX 4060 8 GB on Windows with an 8 GB fork
-of trustno1's tree (VIctory-8GB) measured 9.6-9.8 fps by the same rule (about 50 ms of card time), so 9 fps here
-is in line with other builds at this rule.
+- **The card's cores are the limit, not its memory and not the bus.** In the world the SMs are busy 90-100 %
+  of the time while the card's memory bandwidth is at 6-17 % and PCIe carries 0.1-1.7 GB/s (gen 4 x16, no
+  thermal or power slowdown). The CPU waits for the card: about 2.5 cores busy, which is why it looks like one.
+- **No single pass is to blame.** 89.5 ms of card time a frame in 1,156 pipeline bindings of 1,070 pipelines;
+  the largest is 4.9 ms, the ten largest 24 ms. The title renders at 2560x1440 (DLSS Quality to 3840x2160),
+  four times the pixels of 1440p output with DLSS Performance (18-33 ms there).
+- **It costs about three times what it should.** An RTX 4060 on Windows (the VIctory-8GB fork) does the same
+  frame in about 50 ms; a 3080 Ti should be faster, not slower. So part of the shader cost is ours:
+  - `VICTORY_SAMPLED_MARKS=1` (from trustno1's play settings) puts an atomic in every texture read, and nothing
+    acts on the marks unless `VICTORY_SAMPLED_EVICT=1`. Off in the profile now: 9-11 fps in the world (run
+    198) against 7-9 (run 196), one run each.
+  - Still to measure one at a time: `VICTORY_NAN_SCRUB`, `VICTORY_BVH_MISS`, `VKD3D_CONFIG=no_descriptor_heap`.
+- **Xid 109 (CTX SWITCH TIMEOUT) at 4K** in runs 190-192, 194 and 195; not the MangoHud layer, not the pipeline
+  workers, not the wineserver (195 had the rbtree one). Runs 196 and 198 with `VICTORY_SUBMIT_SPLIT=1
+  VICTORY_SWEEP_AHEAD=1` (shorter submissions) had none; the script sets both now.
+- **Memory is the next wall.** Run 198 reached 18 GB unreclaimable after 4.5 minutes (anon 7.9 GB, shared 6.8,
+  driver 3.3) and ended in Xid 13 MMU faults at the cap.
+- **Shaders.** A switch that changes the shader cache key (the marks do) means every pipeline is made again
+  while you play: slow loads, wrong looks for minutes. `WARM=1` in the config makes them all first.
 
-Candidates from that fork for the card's memory (written for 6.5-8 GB budgets; `VICTORY_SMALL_CARD=1` would turn
-them on for any card), to port by hand (they do not apply to this tree as it is):
-- textures each in an allocation of their own instead of 64 MiB pool blocks (it measured 1 GB free inside
-  thin blocks on a full card);
-- the title's buffers get their place on the card before textures (`card_buffers_first`);
-- 16 MiB pool blocks; up to 1 GiB of windows of title memory on the card;
-- a fault at a console-only instruction that another thread has replaced meanwhile continues (a loading crash).
+From the VIctory-8GB fork (credited by name; its changes are for 6.5-8 GB budgets), measured here:
+- textures each in an allocation of its own (`VICTORY_TEXTURE_POOL=small`, ported for run 197): the NVIDIA
+  driver's own memory in the PC went to 5.3 GB (about 3 before) and the run hit the 18 GB cap in 3 minutes, so
+  it was not kept;
+- buffers before textures on the card: run 193 turned down 28 buffers (2 MB) for room, so there is nothing for
+  it to win on a 12 GB card;
+- `VICTORY_SUBMIT_SPLIT=1 VICTORY_SWEEP_AHEAD=1`, which it measured faster: kept (above).

@@ -22,6 +22,9 @@ MANGOHUD_LOG=1
 # Run length and screenshots (seconds after the title starts). The Lab counts a report for less under 5 minutes in
 # the world; on a 3080 Ti the world shows about 130 s in.
 SECS=500
+# WARM=1 makes every pipeline ahead first (no window, all cores but two; about 20 minutes the first time, and again
+# after a switch that changes the shader cache key). Without it the first runs make them while you play.
+#WARM=1
 SHOTS="200 300 400 480"
 WORLD_AT=130
 

@@ -347,7 +347,11 @@ the same scenes at the same times), within 12–14 GB.
 ## Running under Proton
 
 **Testing for PortWatch Lab** (4K output in a gamescope window, DLSS Quality, screenshots, report draft):
-[docs/portwatch-lab.md](docs/portwatch-lab.md) and `scripts/portwatch-run.sh`.
+[docs/portwatch-lab.md](docs/portwatch-lab.md) and `scripts/portwatch-run.sh`. At that rule (2560x1440 rendered)
+the card's cores are the limit (SMs 90-100 % busy, its memory bandwidth 6-17 %, PCIe under 2 GB/s): 7-11 fps on
+an RTX 3080 Ti. `VICTORY_SAMPLED_MARKS` is off in the profile now (an atomic in every texture read for nothing:
+7-9 → 9-11 fps), and the script sets `VICTORY_SUBMIT_SPLIT=1`, which ended the Xid 109 hangs at 4K in the runs
+since. `WARM=1` makes every pipeline first. Details and what is still open: the doc above.
 
 ### What you need
 
