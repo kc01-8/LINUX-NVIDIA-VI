@@ -232,6 +232,26 @@ The prefix's shader cache is empty: compiled pipelines are not reused from one r
 
 ## What's next
 
+**Where it stands (2026-11-30):**
+
+- **Memory is low.** The process stays at 12.5-16.5 GB at most in full runs
+  (runs 130 and 158-161) on a 32 GB PC, under an 18 GB cap.
+- **So is the card's memory.** The card holds a median of 10.5 GB at its peak
+  over the last 30 runs on a 12 GB RTX 3080 Ti, other programs' share
+  included.
+- **The frame rate is good for this stage.** It's 19.5 fps rendered in play
+  with DLSS performance (run 158), and 35.8-37.4 shown with FSR 3 frame
+  generation (runs 159 and 161). Next to what other builds' users post on
+  GitHub, these memory and frame numbers compare well, though they were not
+  measured side by side on one PC.
+- **Ray tracing off works well.** Every shader translates; only the ~970
+  ray-tracing draws and dispatches a frame are left out, and the picture
+  matches the Xbox reference except the indoor light (an ambient estimate
+  stands in for the ray-traced light).
+- **Ray tracing on is ready to test.** `VICTORY_BVH_BUILDER=1` turns on the
+  title's structure builder and its ray-traced light (play.ps1's
+  `-RayTracing`). It has not been run on Linux yet.
+
 **The major issues now (2026-11-30, runs 158-185):**
 
 - **The CPU sets the frame rate, not the card.** The card is busy 3-11 ms of
