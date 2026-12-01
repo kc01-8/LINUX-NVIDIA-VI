@@ -42,10 +42,10 @@ mkdir -p "$_kc_cache/tmp" "$_kc_cache/vkd3d"
 export TMPDIR="$_kc_cache/tmp"
 export VKD3D_SHADER_CACHE_PATH="${VKD3D_SHADER_CACHE_PATH:-$_kc_cache/vkd3d}"
 
-# DXC Windows DLLs, read from inside the PE, so the path must be a Wine Z: path.
+# Default to a Wine Z: path for DXC. The launcher also accepts Linux paths.
 KC_DXC_DIR="${KC_DXC_DIR:-$HOME/.local/opt/dxc}"
 export KC_DXC_DIR
-export VICTORY_DXC="Z:$(printf '%s' "$KC_DXC_DIR" | tr '/' '\\')"
+export VICTORY_DXC="${VICTORY_DXC:-Z:$(printf '%s' "$KC_DXC_DIR" | tr '/' '\\')}"
 
 # The BCPack tables, which you supply yourself (docs/asset-policy.md): kept
 # outside the checkout. A Wine Z: path, as for DXC.

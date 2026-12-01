@@ -71,4 +71,24 @@ dxc="$work/dxc dir"
 test "$(cat "$DXC_RECORD")" = "Z:${dxc//\//\\}"
 VICTORY_DXC='C:\dxc' bash "$launcher" "$work/game with spaces/title.exe"
 test "$(cat "$DXC_RECORD")" = 'C:\dxc'
+
+# kc-run sources kc-env before launching. Test that setup without a local.env.
+mkdir -p "$work/setup/scripts"
+cp "$root/scripts/kc-env.sh" "$work/setup/scripts/"
+(
+    export XDG_CACHE_HOME="$work/cache"
+    export KC_RUST="$work/no-rust" LLVM_MINGW="$work/no-mingw"
+    export KC_DXC_DIR="$work/default dxc" KC_BCPACK_TABLES="$work/no-tables"
+    export VICTORY_DXC="$dxc"
+    source "$work/setup/scripts/kc-env.sh"
+    bash "$launcher" "$work/game with spaces/title.exe"
+    printf '%s\n' "Z:${dxc//\//\\}" > "$work/expected"
+    diff -u "$work/expected" "$DXC_RECORD"
+
+    unset VICTORY_DXC
+    source "$work/setup/scripts/kc-env.sh"
+    bash "$launcher" "$work/game with spaces/title.exe"
+    printf '%s\n' "Z:${KC_DXC_DIR//\//\\}" > "$work/expected"
+    diff -u "$work/expected" "$DXC_RECORD"
+)
 echo 'Proton launcher checks passed.'
