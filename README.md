@@ -1,6 +1,6 @@
 # **NO COPYRIGHTED CONTENT PERMITTED. 100% CORRECTLY LICENSED CODE ONLY.**
 
-## **ALL IN ACCORDANCE WITH THE LICENSES OF THE FORKED PROJECTS: GPL-3.0-OR-LATER ([VIctory](https://github.com/Marvisak/VIctory), [fxceless/victory-fork](https://github.com/fxceless/victory-fork), [JMAN730/victory](https://github.com/JMAN730/victory), [foxhound](https://github.com/readmet3xt-lab/foxhound), [trustno1-coder/VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA)).**
+## **ALL IN ACCORDANCE WITH THE LICENSES OF THE FORKED PROJECTS: GPL-3.0-OR-LATER (a currently unavailable project and its forks).**
 
 ## **NO PULL REQUESTS WILL BE ACCEPTED WHICH DO NOT STRICTLY COMPLY WITH THESE LICENSES.**
 
@@ -12,8 +12,7 @@
 
 **Running an Xbox Series title on an NVIDIA GeForce card under Linux and Proton.**
 
-A fork of [VIctory](https://github.com/Marvisak/VIctory), built on
-[trustno1-coder/VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA).
+A fork of a currently unavailable project.
 By [kc01-8](https://github.com/kc01-8), developed with
 [Claude Code](https://claude.com/claude-code). GPL-3.0-or-later.
 
@@ -38,14 +37,14 @@ By [kc01-8](https://github.com/kc01-8), developed with
 
 On the test PC (RTX 3080 Ti 12 GB, NVIDIA 620.73.04, 32 GB RAM, Proton
 Experimental with vkd3d-proton from master), branch `kc/trustno1`
-(trustno1's tree of 2026-11-29 with this fork's Linux work; before run 137,
+(the currently unavailable project's tree of 2026-11-29 with this fork's Linux work; before run 137,
 `kc/foxhound`), 2026-11-30, runs 125–165:
 
 | | |
 |---|---|
 | **Boots and plays** | ✅ Loads into the 3D world and stays there until stopped (runs of 6–9 minutes; one of 20 minutes on `kc/nvidia`) |
 | **Looks** | ✅ Beside a 1440p Xbox capture of the same moment: the same geometry, materials, hair, glass and scenery. ⚠️ Rooms are lit evenly and cooler where the console's are darker and warmer: its ray-traced indirect light is an estimate here (run 130) |
-| **Shaders** | ✅ **Every shader the title asks for translates** (runs 125–130: none refused). The last one, the meshlet collect `6b82bc7d`, runs through trustno1's wave64 fold, placed where trustno1's fork places it (37 other programs folded, at 0.6 GB of memory) |
+| **Shaders** | ✅ **Every shader the title asks for translates** (runs 125–130: none refused). The last one, the meshlet collect `6b82bc7d`, runs through the currently unavailable project's wave64 fold, placed where the currently unavailable project's fork places it (37 other programs folded, at 0.6 GB of memory) |
 | **What reaches the screen** | ⚠️ Of about 4,800 draws and dispatches a frame in play, **~970 are ray tracing, off on purpose**: ~340 stages of its structure builder and ~630 passes that shade its hits. Nothing else is dropped. Ray tracing off works well; ray tracing on (`VICTORY_BVH_BUILDER=1`) is ready to test |
 | **Frame rate** | ✅ **19.5 fps rendered in play, 21.4 over the first 150 s** on `kc/trustno1` with DLSS performance and vkd3d-proton's older descriptor path (`VKD3D_CONFIG=no_descriptor_heap`, run 158; `kc/foxhound`'s best: 18.2 and 14.9, run 136). **With AMD FSR 3 frame generation** (the user's own DLLs): **35.8–37.4 shown** a second in play, 18.5–18.7 rendered (runs 159 and 161). The CPU is the limit. Goal: **60** |
 | **Memory (RAM)** | ✅ **14.1–16.5 GB** at most on `kc/trustno1` (runs 158–161), above the goal of 12–14 GB as on a console: about 7 GB of the process's own (some 1.5 GB more than `kc/foxhound`'s), 6.7 GB of shared title memory, and 0.5–2.6 GB of the driver's allocations in the PC's memory once the card is full. 15.9 GB with the textures' room at 75 % and slot eviction from 80 % of the card's budget (run 165) |
@@ -79,34 +78,31 @@ Upstream:
   placeholders it makes (below).
 - **The memory work** (title memory in place over the page pool, soft
   writes, the write-watch and lock fixes: 12–13 GB at copies' speed under
-  Proton, against 15.4–16.6 GB as copies) is a pull request to trustno1's
-  tree:
-  [trustno1-coder/VIctory-NVIDIA#2776](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/2776).
-  All of it is off unless switched on. foxhound closed its copy
-  ([readmet3xt-lab/foxhound#51](https://github.com/readmet3xt-lab/foxhound/pull/51)):
+  Proton, against 15.4–16.6 GB as copies) is a pull request to
+  the currently unavailable project.
+  All of it is off unless switched on. One fork of it closed its copy:
   it gave no gain on Windows there, and they would take it with frame times
   from two Windows runs, on and off.
-- The DXC fallback for Wine and the Linux notes are merged in trustno1's tree
-  ([#925](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/925),
-  [#926](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/926)).
-  #2776 merges with trustno1's main again (2026-11-30), beside main's own
+- The DXC fallback for Wine and the Linux notes are merged in the currently unavailable project's tree
+  (#925,
+  #926).
+  #2776 merges with the currently unavailable project's main again (2026-11-30), beside main's own
   section views (#2538), which it extends to scattered pages and holes.
 - **FSR 3 frame generation with FidelityFX SDK 2.3.0's DLLs** (the swap chain
-  at API 3.1.7): merged in foxhound
-  ([readmet3xt-lab/foxhound#77](https://github.com/readmet3xt-lab/foxhound/pull/77)),
-  open in trustno1's tree
-  ([#3728](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/3728)).
-- Sent to trustno1's tree on 2026-11-30: why every start remade its pipelines
+  at API 3.1.7): merged in one fork of the currently unavailable project,
+  open in the currently unavailable project's tree
+  (#3728).
+- Sent to the currently unavailable project's tree on 2026-11-30: why every start remade its pipelines
   on vkd3d-proton's descriptor heaps, and warm-ups in one process, in its
-  Linux notes ([#4134](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/4134));
+  Linux notes (#4134);
   scheduled stack dumps into the crash log
-  ([#4132](https://github.com/trustno1-coder/VIctory-NVIDIA/pull/4132)).
+  (#4132).
 - vkd3d-proton's maintainers do not take reports that come from this title
   ([vkd3d-proton#3541](https://github.com/HansKristian-Work/vkd3d-proton/issues/3541)),
   so nothing more goes there from this work; its fixes stay in a local build.
-- [Upstream VIctory](https://github.com/Marvisak/VIctory) has none of the
+- The currently unavailable project has none of the
   code the memory work extends (`inplace.rs`, `port.rs`, soft views, and
-  trustno1's and foxhound's larger `shadow.rs`, `watch.rs` and `xmem.rs`),
+  its forks' larger `shadow.rs`, `watch.rs` and `xmem.rs`),
   so it cannot go there as a pull request of this fork's own changes.
 
 Every number here comes from a recorded run; each run is in
@@ -119,12 +115,12 @@ Every number here comes from a recorded run; each run is in
 
 | Branch | What it is |
 |---|---|
-| [`kc/trustno1`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/trustno1) | **The main work from 2026-11-30.** trustno1's latest tree (41adb5516 with #2776), brought in as content on top of `kc/foxhound`'s history (no BCPack tables, no downloaders), with this fork's Linux work on it. Faster than `kc/foxhound` from run 158 on |
-| [`kc/foxhound`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/foxhound) | The main work until 2026-11-30: foxhound's tree (v0.8.1, itself from trustno1's), with this fork's Linux work on it (runs 33–136) |
-| [`kc/nvidia`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/nvidia) | The first line: hyphennn's NVIDIA fork with the same Linux work, and the history of runs 3–32 |
-| [`kc/linux`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/linux) | The Linux work on top of upstream VIctory |
+| [`kc/trustno1`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/trustno1) | **The main work from 2026-11-30.** The currently unavailable project's latest tree (41adb5516 with #2776), brought in as content on top of `kc/foxhound`'s history (no BCPack tables, no downloaders), with this fork's Linux work on it. Faster than `kc/foxhound` from run 158 on |
+| [`kc/foxhound`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/foxhound) | The main work until 2026-11-30: the currently unavailable project's tree (v0.8.1, itself from the currently unavailable project's), with this fork's Linux work on it (runs 33–136) |
+| [`kc/nvidia`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/nvidia) | The first line: the currently unavailable project's NVIDIA fork with the same Linux work, and the history of runs 3–32 |
+| [`kc/linux`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/linux) | The Linux work on top of the currently unavailable project |
 | [`kc/hlsl-probe`](https://github.com/kc01-8/LINUX-NVIDIA-VI/tree/kc/hlsl-probe) | `kc/linux` plus the HLSL helper test |
-| `main` | Upstream VIctory plus this README |
+| `main` | The currently unavailable project plus this README |
 
 ---
 
@@ -138,22 +134,22 @@ days** (2026-11-26 to 2026-11-27) and 44 recorded runs.
 | 11-26 | `kc/linux` | `victory.exe` cross-built on Linux; the Proton launcher, a smoke test, DXC for the helper shaders Wine's compiler refuses | Launcher and smoke tests pass under Proton |
 | 11-26 – 11-27 | `kc/nvidia`, runs 3–24 | vkd3d-proton from master (the shader converter in Proton recursed forever on the title's largest shaders); the empty pipeline library; fewer pipeline workers | From crashes at start to the first 3D scenes: up to 6,000 draws a frame, **0.1–0.8 fps**, killed at an 18 GB cap |
 | 11-27 | `kc/nvidia`, runs 25–32 | Title memory read in place instead of copied (`VICTORY_INPLACE`, `VICTORY_INPLACE_VIEWS`); the title's progress watchdog disarmed | Memory from the 18 GB cap to **12.2–13.1 GB**; a full **20-minute** run |
-| 11-27 | `kc/foxhound`, runs 33–36 | Moved to trustno1's tree, the Linux work carried over; every helper shader compiled at run time falls back to DXC | **1.6 → 5.6 fps** at 1,600–3,100 draws, 12.9 GB |
+| 11-27 | `kc/foxhound`, runs 33–36 | Moved to the currently unavailable project's tree, the Linux work carried over; every helper shader compiled at run time falls back to DXC | **1.6 → 5.6 fps** at 1,600–3,100 draws, 12.9 GB |
 | 11-27 | runs 37–43 | The sampling profiler found to crash the title; write faults without the guards' lock; the wineserver's requests traced; the root signatures Wine's compiler drops sent to DXC | **8.4–14 fps** at 1,400–3,700 draws; the depth planes, the scatter, the upload check, the tiles' look and keeping the card awake all working |
 | 11-28 | run 44 | 48 KiB of shared memory for thread groups; a CPU profile with `perf` | NVIDIA's shader compiler is 46 % of CPU samples three minutes in: compiled pipelines are not kept between runs |
 | 11-28 | runs 45–51 | NVIDIA's shader cache kept between runs; the title borderless at the screen's size; the numbers panel | a second run has half the pipelines left to compile at 90 s; the picture no longer resampled; 11.8–12.7 GB |
-| 11-28 | runs 52–56 | trustno1's 64 newer commits, foxhound 0.2.0-pre.4's settings and hyphennn's static-sampler order brought over; write faults under the guards' lock again | **every pipeline made by 90 seconds** on a second start (NVIDIA's compiler had been 41–46 % of the CPU in play); no more early stops (all five came of unlocked write faults); 12.1–12.3 GB |
+| 11-28 | runs 52–56 | The currently unavailable project's 64 newer commits, the 0.2.0-pre.4 settings and the static-sampler order of its forks brought over; write faults under the guards' lock again | **every pipeline made by 90 seconds** on a second start (NVIDIA's compiler had been 41–46 % of the CPU in play); no more early stops (all five came of unlocked write faults); 12.1–12.3 GB |
 | 11-28 | runs 57–69 | A timeline of where each frame waits; the waits on our own locks and on Wine's address-space calls shortened one by one | The waits moved, the frame rate did not (4.4 fps over the same stretch) |
 | 11-28 | runs 70–78 | `perf` of the process and of the wineserver; maps and unmaps counted; the windows over the page pool limited to cells that do not churn | **Found what holds frames back**: the wineserver walks the process's ~90,000 views for every map and unmap, 90 % of a core, and the process waits behind it (1.2 of 16 cores busy). **2.65 → 4.94 fps** at 11.9 GB; 10.0 fps with no windows at 15.4 GB. Lower resolution changes nothing |
-| 11-28 | runs 79–87 | trustno1's mouse and keyboard and foxhound 0.2.0-pre.5 brought over (three of its defaults off here); the title's views kept in the runtime's books; what shaders wrote put into their pages | **The wineserver from 88 % of a core to 3 %**: **14.6–15.6 fps** in play from 2 minutes in, 10.1 over the first four minutes, at 12.3–14.7 GB |
+| 11-28 | runs 79–87 | The currently unavailable project's mouse and keyboard and a fork's 0.2.0-pre.5 brought over (three of its defaults off here); the title's views kept in the runtime's books; what shaders wrote put into their pages | **The wineserver from 88 % of a core to 3 %**: **14.6–15.6 fps** in play from 2 minutes in, 10.1 over the first four minutes, at 12.3–14.7 GB |
 | 11-28 – 11-29 | runs 88–116 | the card as the frames' chain; a deadlock between the guards and the runtime's lock fixed; vkd3d-proton's budget lock unlocked twice, fixed in a local build; a hang watcher that dumps every thread without the loader lock | 12–15 fps in play; the occasional whole-process stop (3 in about 30 runs) not explained yet |
 | 11-29 | runs 117–121, replay | the frame recorder and `victory replay` working under vkd3d-proton | **a frame costs 56–61 ms on the card**, spread over 1,082 pipelines; our own passes under 2 ms; barriers not the cost |
-| 11-29 | runs 122–124 | foxhound v0.8 and v0.8.1 brought over; the memory work sent upstream (trustno1 #2776, foxhound #51) | no change in fps (12.76 over 120–240 s); **the slow minutes found**: 1–3 fps for ~90 s while our copies of title memory run at ~100 MB/s; run 124 crashed the NVIDIA driver (a reboot) |
-| 11-29 | runs 125–130 | trustno1's wave64 fold (aventureroestelar-source), placed as trustno1 places it; DLSS through the user's Streamline 2.10.3 with NVIDIA's updater kept from starting; a per-thread probe, a timeline and frame shots | **every shader translates** (the meshlet collect `6b82bc7d` too); **15.5 fps with DLSS** at 12.5–14.3 GB (14.3 fps without); the slow minutes are the wineserver's (fixed upstream in Wine); beside an Xbox capture only the indoor light differs |
+| 11-29 | runs 122–124 | A fork's v0.8 and v0.8.1 brought over; the memory work sent upstream (#2776 and #51) | no change in fps (12.76 over 120–240 s); **the slow minutes found**: 1–3 fps for ~90 s while our copies of title memory run at ~100 MB/s; run 124 crashed the NVIDIA driver (a reboot) |
+| 11-29 | runs 125–130 | The currently unavailable project's wave64 fold (aventureroestelar-source), placed as the currently unavailable project places it; DLSS through the user's Streamline 2.10.3 with NVIDIA's updater kept from starting; a per-thread probe, a timeline and frame shots | **every shader translates** (the meshlet collect `6b82bc7d` too); **15.5 fps with DLSS** at 12.5–14.3 GB (14.3 fps without); the slow minutes are the wineserver's (fixed upstream in Wine); beside an Xbox capture only the indoor light differs |
 | 11-29 | run 131 | Wine's tree of views in a copy of Proton (#384), holes known under stock Wine (dc4cd5d8a), the write-watch fix, the FSR swap chain fix (not in use) | **the slow minutes are gone**: 60–150 s at 9–16 fps (run 130: 1–4), the guards' lock waited for 93–170 ms a frame (400–2,060), questions about holes 20–44 a frame (up to 7,700), the wineserver at about 8 % of a core for twice the requests (57–81 % on the stock server, run 127). **The memory guard stopped it at 125 s**: the driver's allocations in the PC's memory reached 4.8 GB (run 130: 0.1) with the card at its 10.7 GB budget |
 | 11-29 | runs 132–133 | the same with the textures' room at 75 % of the card's budget (`VICTORY_TEXTURE_ROOM_PERCENT=75`, the profile's 85), then with **AMD FSR 3 frame generation** as well (the user's own signed FidelityFX SDK 2.3.0 DLLs; its swap chain at API 3.1.7, 3657952a6) | run 132: the title crashed in its own code at 47 s (a null read, a place no run crashed at before; run 131 passed it with the same exe). **Run 133 played the whole 260 s**: 14.70 fps rendered over 0–150 s (run 130: 5.82), **16.68 over 150–255** (15.49), 18.34 over 120–240; frame generation on for every present from 55 s, when DLSS starts (none failed), so about twice that is shown (one generated frame between each two). At most 14.8 GB (the driver's allocations in the PC's memory 2.4 GB) |
 | 11-30 | runs 134–136 | the frames shown counted at the swap chain (ab1ec18e7); DLSS preset J (a DLSS 4 transformer model) tried; captures in the intro cutscene; `VICTORY_CARD_ROOM_FOR_TARGETS_MB=1536` and `VICTORY_GUARD_HOT=50` | **the black objects in the intro cutscene were textures waiting**: the 3,072 MB kept for render targets stayed at 1.4–2.0 GB through the cutscene, as DLSS's 1280x720 targets never hold half of it, so up to 17,058 textures waited, the oldest 773 frames, showing a gray stand-in (run 135). With 1,536 MB kept (run 136) the oldest waited 64 frames there and what was flat in the captures is textured; **18.18 fps over 150–255 s** (run 135: 16.76), but 16.2 GB at most (3.5 GB of it the driver's). Frame generation measured at the swap chain: 292 frames shown in 10.5 s, 146 of them generated (run 134, stopped by the memory guard at 105 s) |
-| 11-30 | `kc/trustno1`, runs 137–161 | trustno1's latest tree brought in as content; why every start made some 2,500 pipelines again (NVIDIA's cache side files from parallel warm-ups, its size read into 32 bits, warm marks by program path, and vkd3d-proton's descriptor-heap path, on which the static samplers primed at start do not keep their places in the driver's table); `VKD3D_CONFIG=no_descriptor_heap` | **the slow start gone and the best play yet**: 21.4 fps over 0–150 s and 19.5 over 150–255 (run 158), nothing left to make 40 s in; **35.8–37.4 shown a second with FSR 3 frame generation** (runs 159, 161); one NVRM Xid 109 in two frame-generation runs |
+| 11-30 | `kc/trustno1`, runs 137–161 | The currently unavailable project's latest tree brought in as content; why every start made some 2,500 pipelines again (NVIDIA's cache side files from parallel warm-ups, its size read into 32 bits, warm marks by program path, and vkd3d-proton's descriptor-heap path, on which the static samplers primed at start do not keep their places in the driver's table); `VKD3D_CONFIG=no_descriptor_heap` | **the slow start gone and the best play yet**: 21.4 fps over 0–150 s and 19.5 over 150–255 (run 158), nothing left to make 40 s in; **35.8–37.4 shown a second with FSR 3 frame generation** (runs 159, 161); one NVRM Xid 109 in two frame-generation runs |
 | 11-30 | runs 162–165 | the descriptor-heap path again with a pipeline per static sampler made first (not kept); a timeline in play with the diagnostics build; the textures' room at 75 % and slot eviction from 80 % | **no help on that path**: 2,602 of 3,177 early pipelines still waiting 53 s into a second start, so `no_descriptor_heap` stays. In play (run 165) 18.5 fps at 15.9 GB at most; frames of 50–53 ms whose chain is mostly the title's own threads outside our spans (25–39 ms), 9.6 cores busy |
 
 ## What this fork adds for Linux
@@ -180,13 +176,13 @@ All of it is in `kc/trustno1` (up to run 136, `kc/foxhound`), each with its own 
 - **NVIDIA's shader cache under umu.** The launcher gives the driver a cache folder of its own (`~/.cache/victory/nvidia`) and a size it takes (under 4 GiB), so compiled pipelines are kept between runs.
 - **The title borderless at the screen's size** (`VICTORY_FULLSCREEN=1` in the profile), so the picture is shown pixel for pixel.
 - **A numbers panel** (`VICTORY_PANEL=1`, F3): drawn on the CPU in the system's own fonts through GDI (no font ships with it), copied onto the picture. Under Wine its RAM is the process's own proportional anonymous and shared memory from Linux (`/proc/<pid>/smaps_rollup`; `Z:\proc\self` is the wineserver's).
-- **Pipelines compiled once.** NVIDIA's cache only answers for a pipeline whose static samplers sit where they sat before; a kept order of them made at start (hyphennn's `pipeline/sampler_order.rs` on `kc/foxhound`, trustno1's `pipeline/samplers.rs` on `kc/trustno1`) gives them those places. On vkd3d-proton's newer descriptor-heap path the samplers are built into each pipeline and the order no longer holds, so the profile puts vkd3d-proton on its older path (`VKD3D_CONFIG=no_descriptor_heap`): nothing is left to make 40 s into a second start (runs 155–158). Warm-ups go in one process: NVIDIA's cache has one main file, and a second process writing at once puts its work in side files.
-- **Soft writes** (`VICTORY_SOFT_VIEWS=1`, the profile's): foxhound keeps the title's views in the runtime's books; what shaders wrote now goes into such a view's pages through its section instead of making the view real. With the title's mapping calls kept there too, the wineserver went from 88 % of a core to 3 % (runs 85–87). Sent upstream with the in-place work (trustno1 #2776, foxhound #51).
+- **Pipelines compiled once.** NVIDIA's cache only answers for a pipeline whose static samplers sit where they sat before; a kept order of them made at start (the currently unavailable project's `pipeline/sampler_order.rs` on `kc/foxhound`, the currently unavailable project's `pipeline/samplers.rs` on `kc/trustno1`) gives them those places. On vkd3d-proton's newer descriptor-heap path the samplers are built into each pipeline and the order no longer holds, so the profile puts vkd3d-proton on its older path (`VKD3D_CONFIG=no_descriptor_heap`): nothing is left to make 40 s into a second start (runs 155–158). Warm-ups go in one process: NVIDIA's cache has one main file, and a second process writing at once puts its work in side files.
+- **Soft writes** (`VICTORY_SOFT_VIEWS=1`, the profile's): the currently unavailable project keeps the title's views in the runtime's books; what shaders wrote now goes into such a view's pages through its section instead of making the view real. With the title's mapping calls kept there too, the wineserver went from 88 % of a core to 3 % (runs 85–87). Sent upstream with the in-place work (#2776 and #51).
 - **The write watch not asked about views** of the title's pages, nor again about a range it refused, and windows made with no lock on their table: each a wait under Wine's address-space lock taken out.
 - **The frame recorder and `victory replay` under vkd3d-proton** ([docs/replay.md](docs/replay.md)): one frame's work timed on the card, translator changes tried on it in seconds.
 - **A hang watcher.** When frames stop for 20 s, every thread's place goes to the crash log, read without the loader's lock (`dump_stacks_raw`).
 - **vkd3d-proton's budget lock unlocked twice**: a one-line fix for a local build (see [What you need](#what-you-need)), reported as [vkd3d-proton#3542](https://github.com/HansKristian-Work/vkd3d-proton/issues/3542).
-- **No downloads.** trustno1's launcher fetched DLSS, FSR, the Direct3D 12 runtime and a mod; here those commands say where to put the files and stop.
+- **No downloads.** The currently unavailable project's launcher fetched DLSS, FSR, the Direct3D 12 runtime and a mod; here those commands say where to put the files and stop.
 
 ## Where it stands, in detail
 
@@ -194,9 +190,9 @@ All of it is in `kc/trustno1` (up to run 136, `kc/foxhound`), each with its own 
 - The title knows about 19,100 shaders in 89,000 pipelines.
 - Of those it used in a 7-minute run, 2,533 shaders translated and 1 did not. 2,185 host pipelines were made, and none failed.
 - What a frame still leaves out:
-  - **Ray tracing** (about 450–570 dispatches a frame). This tree leaves it out unless its structure builder is on (`VICTORY_BVH_BUILDER=1`, called slow and broken on this base by trustno1), and draws an ambient stand-in for the light.
+  - **Ray tracing** (about 450–570 dispatches a frame). This tree leaves it out unless its structure builder is on (`VICTORY_BVH_BUILDER=1`, called slow and broken on this base by the currently unavailable project), and draws an ambient stand-in for the light.
   - **Pipelines still compiling** (about 300 draws a frame, 3–5 minutes in). See [next](#whats-next).
-  - **One compute program**, `6b82bc7d22016cb5`: the triangle clip's meshlet collect, groups of 1,024. It has no 32-lane form yet ("no wave32 lowering"), so its dispatches are dropped, and with what reads its output that is **~340 of 5,000 draws and dispatches a frame** in play (run 122). trustno1's newer translator lowers more such programs (a wave-wide form, `VICTORY_WAVE_FOLDED`): the first thing to try.
+  - **One compute program**, `6b82bc7d22016cb5`: the triangle clip's meshlet collect, groups of 1,024. It has no 32-lane form yet ("no wave32 lowering"), so its dispatches are dropped, and with what reads its output that is **~340 of 5,000 draws and dispatches a frame** in play (run 122). The currently unavailable project's newer translator lowers more such programs (a wave-wide form, `VICTORY_WAVE_FOLDED`): the first thing to try.
   - **The title's upscaler's precompiled pipelines**, through device method `0x218`, `DeserializeComputePipelineStateX`. No tree implements it, so the title goes without them.
 
 **Where a frame goes now (runs 127–130).** Two different stretches:
@@ -223,9 +219,9 @@ The prefix's shader cache is empty: compiled pipelines are not reused from one r
 
 **Known problems.**
 - **NVIDIA's 620 drivers can freeze the desktop or crash the kernel.** After `NVRM: intermapRegisterDmaMapping: Failed to insert new mapping node` (`journalctl -k`), the driver can loop holding its lock when a process exits (run 26), or fault and dereference a NULL pointer in `btreeUnlink` mid-run, which needs a reboot (run 124: 30 such lines in 5 s, then Xid 31) ([open-gpu-kernel-modules#1540](https://github.com/NVIDIA/open-gpu-kernel-modules/issues/1540), fix in [#1542](https://github.com/NVIDIA/open-gpu-kernel-modules/pull/1542)). Every run here logs 1–3 such lines; a burst is what kills it. Other Proton games hit it too. Low memory and many buffers made and freed make it likelier. **Save your work before a run.**
-- **Until dc4cd5d8a no hole of title memory was known under Wine**: Wine's ntdll does not answer the query that tells a placeholder, so the uncommitted blocks of title memory were asked about at every asking, 12,500–13,400 questions a frame, and threads spent 50–95 ms a frame (all of them together) waiting for the guards' lock (run 130). Now the runtime tells the watch of each placeholder it makes, and where the host does not answer, the watch goes by that and by what `VirtualQuery` shows (reserved private memory without access); the log says so once ("those the runtime made are known from its own notes"). The 4 watch tests that failed only under Wine pass on stock Proton (63 of 63 watch and in-place tests). A title run with it is next. trustno1's tree has had the same idea since [ee85549b4](https://github.com/trustno1-coder/VIctory-NVIDIA/commit/ee85549b43c63317851bf6799a9285a3a6f5a4de) (Dominik Fuchs, 11-28: 18.6 → 20.5 fps in the prologue on Proton, RTX 4090), which this tree, from foxhound's, did not carry; ours also asks the host what is at the block now (a view in a placeholder's place, or memory freed, is no hole kept). The ntdll fix (closed [ValveSoftware/wine#385](https://github.com/ValveSoftware/wine/pull/385)) makes Wine answer the query itself.
+- **Until dc4cd5d8a no hole of title memory was known under Wine**: Wine's ntdll does not answer the query that tells a placeholder, so the uncommitted blocks of title memory were asked about at every asking, 12,500–13,400 questions a frame, and threads spent 50–95 ms a frame (all of them together) waiting for the guards' lock (run 130). Now the runtime tells the watch of each placeholder it makes, and where the host does not answer, the watch goes by that and by what `VirtualQuery` shows (reserved private memory without access); the log says so once ("those the runtime made are known from its own notes"). The 4 watch tests that failed only under Wine pass on stock Proton (63 of 63 watch and in-place tests). A title run with it is next. The currently unavailable project's tree has had the same idea since ee85549b4 (Dominik Fuchs, 11-28: 18.6 → 20.5 fps in the prologue on Proton, RTX 4090), which this tree, from the currently unavailable project's, did not carry; ours also asks the host what is at the block now (a view in a placeholder's place, or memory freed, is no hole kept). The ntdll fix (closed [ValveSoftware/wine#385](https://github.com/ValveSoftware/wine/pull/385)) makes Wine answer the query itself.
 - **The built-in sampling profiler crashes the title under Wine** (`VICTORY_PROFILE`): it suspends the title's threads to read their stacks (runs 101 and 128). `perf stat` reaches the wineserver; `perf record` of the sandboxed processes is refused at `perf_event_paranoid` 2.
-- **An NVRM Xid 109 (CTX SWITCH TIMEOUT)**, once in nine runs with `VKD3D_CONFIG=no_descriptor_heap` (run 159, with frame generation, 210 s in; the watchdog stopped it, the desktop stayed up). Another user's report of the same Xid on the same driver came with that switch as well; none in some 150 runs on the descriptor-heap path. Keeping that path and making a pipeline for each static sampler first did not keep the cache (runs 162–163). trustno1's Linux notes stopped Xid 13 and 109 on an RTX 4090 with `VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains` (Marvisak/VIctory#542: a 32-bit buffer offset wraps); not tried here yet. On an RTX 4060 Ti 16 GB with the same driver ([#2](https://github.com/kc01-8/LINUX-NVIDIA-VI/issues/2), 13 runs of `kc/trustno1` with that extension off): three Xid 109 on the stock wineserver, none in a 27.5-minute run on Wine's tree of views (one run, so a hint, not proof); Xid 31 at one address in both runs on the descriptor-heap path; Xid 13 at one address both times `VICTORY_TEXTURE_ROOM_PERCENT` was moved off 85.
+- **An NVRM Xid 109 (CTX SWITCH TIMEOUT)**, once in nine runs with `VKD3D_CONFIG=no_descriptor_heap` (run 159, with frame generation, 210 s in; the watchdog stopped it, the desktop stayed up). Another user's report of the same Xid on the same driver came with that switch as well; none in some 150 runs on the descriptor-heap path. Keeping that path and making a pipeline for each static sampler first did not keep the cache (runs 162–163). The currently unavailable project's Linux notes stopped Xid 13 and 109 on an RTX 4090 with `VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains` (the currently unavailable project#542: a 32-bit buffer offset wraps); not tried here yet. On an RTX 4060 Ti 16 GB with the same driver ([#2](https://github.com/kc01-8/LINUX-NVIDIA-VI/issues/2), 13 runs of `kc/trustno1` with that extension off): three Xid 109 on the stock wineserver, none in a 27.5-minute run on Wine's tree of views (one run, so a hint, not proof); Xid 31 at one address in both runs on the descriptor-heap path; Xid 13 at one address both times `VICTORY_TEXTURE_ROOM_PERCENT` was moved off 85.
 - **The F1 menu shows `victory play`'s settings**, which `kc-run.sh` does not read: under `kc-run.sh` set switches in the profile or the environment.
 - **A rare crash in the title's own code about 47 s in** (runs 132 and 160, twice in some 30 runs, in the same function), with nothing in our log beside it.
 - **An Xid 31 when a run is stopped** (`FAULT_PDE`, the same address from run to run): the card still runs the process's work as it is torn down. Not a fault of the run before it.
@@ -325,7 +321,7 @@ the same scenes at the same times), within 12–14 GB.
    `no_descriptor_heap`; a pipeline per static sampler did not let the
    descriptor-heap path keep its cache (runs 162–163). Next:
    `VKD3D_DISABLE_EXTENSIONS=VK_NV_raw_access_chains`, which stopped Xid 109
-   in trustno1's runs.
+   in the currently unavailable project's runs.
 4. **The light indoors.** The console's ray-traced indirect light makes
    rooms darker and warmer than the ambient estimate here (run 130 beside a
    capture). Ray tracing (`VICTORY_BVH_BUILDER=1`) costs some 40 ms of the
@@ -340,7 +336,7 @@ the same scenes at the same times), within 12–14 GB.
 7. **The Series S start**, still not measured (run 78 passed its switch to
    the title).
 8. **Device method `0x218`**, precompiled native modules
-   ([JMAN730's tree](https://github.com/JMAN730/victory) parses their pieces).
+   (the currently unavailable project parses their pieces).
 
 ---
 
@@ -561,33 +557,20 @@ projects below.
 
 ## Credits
 
-- **[VIctory](https://github.com/Marvisak/VIctory)** by Marvisak and its
+- **A currently unavailable project and its forks**, and their
   contributors: the loader, runtime services, Direct3D 12 back end and
-  shader recompiler that all of this is built on.
-- **[trustno1-coder/VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA)**
-  and those who sent it pull requests: the base of `kc/foxhound`, with its
-  history kept. Their own credits are in
-  [docs/README-trustno1.md](https://github.com/kc01-8/LINUX-NVIDIA-VI/blob/kc/foxhound/docs/README-trustno1.md).
-- **[foxhound](https://github.com/readmet3xt-lab/foxhound)** by
-  readmet3xt-lab and its contributors (0.2.0-pre.5, v0.8 and v0.8.1 brought
-  over here: JokerAttack, edsuuu, MrEjecutor, Dilim0n, Jineggegg, tv7,
-  Ingenioeren, Belobug, openragee, and the VIctory-NVIDIA authors it ports).
-  Taken from its main since, with their authors (2026-11-30): the texture
-  pool's tightest-fit and card-holes-first placement (hatefulpineapple,
-  foxhound PR #54), the water's light on 32-lane cards (with xss3009),
-  small unordered-access textures with their views, the DLSS mode by its
-  scale factors, and two submission experiments (`VICTORY_SUBMIT_SPLIT`,
-  `VICTORY_ASK_FIRST`, `VICTORY_OFF_LINE`; off by default).
-- **dcastell1**, in trustno1's tree: the retired objects' queue in 16 shards
-  (89f5f511d, 2026-11-27). This fork's 53955db09 is the same design, written
-  again here before it was found there.
-- **hyphennn ([fxceless/victory-fork](https://github.com/fxceless/victory-fork))**
-  and that fork's contributors: the NVIDIA work foxhound built on, and the
-  base of `kc/nvidia`.
-- **[JMAN730/victory](https://github.com/JMAN730/victory)**: the Proton
-  launcher, the smoke test, the Linux notes and the DXC fallback for the
-  helper shaders, by Codex, SkippySteve, MiguVT, pablogonz12 and NiHuShu;
-  and the name of device method `0x218`.
+  shader recompiler that all of this is built on. Their own credits are in
+  [docs/README-trustno1.md](https://github.com/kc01-8/LINUX-NVIDIA-VI/blob/kc/foxhound/docs/README-trustno1.md);
+  the authors of every commit taken are kept in the history. Among them:
+  JokerAttack, edsuuu, MrEjecutor, Dilim0n, Jineggegg, tv7, Ingenioeren,
+  Belobug, openragee, hatefulpineapple (the texture pool's tightest-fit
+  and card-holes-first placement), xss3009 (the water's light on 32-lane
+  cards), dcastell1 (the retired objects' queue in 16 shards, 89f5f511d;
+  this fork's 53955db09 is the same design, written again here before it
+  was found there), aventureroestelar-source (the wave64 fold), and Codex,
+  SkippySteve, MiguVT, pablogonz12 and NiHuShu (the Proton launcher, the
+  smoke test, the Linux notes, the DXC fallback for the helper shaders,
+  and the name of device method `0x218`).
 - **[vkd3d-proton](https://github.com/HansKristian-Work/vkd3d-proton)**,
   **[Proton](https://github.com/ValveSoftware/Proton)** and
   **[umu-launcher](https://github.com/Open-Wine-Components/umu-launcher)**,
@@ -598,5 +581,5 @@ projects below.
 
 ## License
 
-GPL-3.0-or-later, as VIctory, foxhound and trustno1's tree. See
+GPL-3.0-or-later, as the currently unavailable project and its forks. See
 [LICENSE](LICENSE).
