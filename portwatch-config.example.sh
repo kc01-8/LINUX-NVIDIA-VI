@@ -33,3 +33,6 @@ VICTORY_CARD_ROOM_FOR_TARGETS_MB=1536
 
 # For the post note: your PC, as you want it shown.
 PC="your CPU, GPU, OS"
+
+# 1 if you play during the run (the report then says "playable"); empty if the title is only left running.
+PLAYED=

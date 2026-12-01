@@ -62,7 +62,7 @@ run=$(ls -dt "${XDG_DATA_HOME:-$HOME/.local/share}"/victory/runs/*/ | head -1)
 
 # mangoapp writes its log when gamescope ends: give it up to 30 s.
 if [[ -n ${MANGOHUD_LOG:-} ]]; then for _ in $(seq 15); do ls "$out"/*_summary.csv >/dev/null 2>&1 && break; sleep 2; done; fi
-python3 -I - "$run" "$out" "$WORLD_AT" "${PC:-}" <<'PY'
+PLAYED=${PLAYED:-} python3 -I - "$run" "$out" "$WORLD_AT" "${PC:-}" <<'PY'
 import datetime, json, os, re, sys
 run, out, world_at, pc = sys.argv[1], sys.argv[2], int(sys.argv[3]), sys.argv[4]
 stamp = re.compile(r"^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)")
@@ -90,13 +90,13 @@ in_world = max(0, secs - world_at)
 report = {
     "native1440": True, "upscaler": "dlss", "frameGen": "none", "rt": "off",
     "build": "victorynvidialinux", "rig": None, "version": None,
-    "reached": "world" if fps else "loads", "minutes": round(secs / 60), "crashes": int(crashed),
+    "reached": ("playable" if os.environ.get("PLAYED") else "world") if fps else "loads", "minutes": round(secs / 60), "crashes": int(crashed),
     "fps": {"avg": avg, "low": min(fps) if fps else None, "max": max(fps) if fps else None},
     "vramUsed": round(vram, 1), "vramOut": False, "ramUsed": round(ram, 1), "ramOut": "oom_kill 1" in meta,
     "picture": None, "features": {}, "screenshot": None,
     "note": "Linux, Proton. %dx%d output through a nested gamescope window, DLSS Quality, no frame generation, "
-            "ray tracing off. %d s in the world; fps from the build's frame lines over that time. Automated run, "
-            "no character control." % (3840, 2160, in_world),
+            "ray tracing off. %d s in the world; fps from the build's frame lines over that time.%s" % (
+            3840, 2160, in_world, " Played by hand during the run." if os.environ.get("PLAYED") else " Nobody played: the title was left running."),
 }
 # MangoHud's log (MANGOHUD_LOG=1, through gamescope's --mangoapp: MangoHud as a layer in the title's own Vulkan
 # ended runs 190 and 191 in NVRM Xid 109; mangoapp reads gamescope's frame timings from outside): one row a frame; the Lab's API takes the frame times as {app, times, kinds}.
