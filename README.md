@@ -427,6 +427,7 @@ it first and adjust it to your machine.
 
 ```sh
 bash tests/proton-launcher.sh   # the launcher's argument and path handling; no Wine
+bash tests/kc-run.sh            # run folder and vkd3d bundle checks; no Wine
 ./tests/proton-smoke.sh         # a synthetic title under real Proton; expects exit 42
 ```
 
@@ -524,7 +525,7 @@ How this fork works, so that you can pick it up where it is.
 
   `victory-shader` tests run natively: `cargo test -p victory-shader --lib`.
 - **Don't run `cargo fmt` on `victory-gpu`.** The crate is not rustfmt-clean, and fmt rewrites dozens of files.
-- **Measure, then claim.** Every change here came with a run, recorded in the status doc with what changed and what it did. A run folder (`~/.local/share/victory/runs/<UTC>-<commit>-<profile>/`) holds:
+- **Measure, then claim.** Every change here came with a run, recorded in the status doc with what changed and what it did. A run folder (`~/.local/share/victory/runs/<UTC>-<commit>-<profile>-<suffix>/`) holds:
   - `victory.log`;
   - `mem-cg.csv`: the run's memory each second. Anonymous + shmem + kernel is what cannot be reclaimed, and the kernel part is the driver's pins;
   - `gpu.csv`: `nvidia-smi` each second;
