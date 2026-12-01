@@ -20,9 +20,18 @@ else
     echo "kc-env: no rustup at $KC_RUST (set KC_RUST); using system cargo" >&2
 fi
 
-# LLVM-MinGW (UCRT): newest ~/.local/opt/llvm-mingw-*-ucrt-* unless LLVM_MINGW is set.
+# Honour a nonempty LLVM_MINGW. Otherwise, pick the last usable
+# ~/.local/opt/llvm-mingw-*-ucrt-* installation in name order.
 if [ -z "${LLVM_MINGW:-}" ]; then
-    LLVM_MINGW=$(ls -d "$HOME"/.local/opt/llvm-mingw-*-ucrt-* 2>/dev/null | sort | tail -n 1)
+    # A prebuilt executable can run without a compiler. An unmatched glob
+    # must not abort callers that source this file with errexit and pipefail.
+    LLVM_MINGW=
+    for _kc_toolchain in "$HOME"/.local/opt/llvm-mingw-*-ucrt-*; do
+        if [ -x "$_kc_toolchain/bin/x86_64-w64-mingw32-clang" ]; then
+            LLVM_MINGW=$_kc_toolchain
+        fi
+    done
+    unset _kc_toolchain
 fi
 if [ -n "$LLVM_MINGW" ] && [ -x "$LLVM_MINGW/bin/x86_64-w64-mingw32-clang" ]; then
     case ":$PATH:" in *":$LLVM_MINGW/bin:"*) ;; *) PATH="$LLVM_MINGW/bin:$PATH" ;; esac

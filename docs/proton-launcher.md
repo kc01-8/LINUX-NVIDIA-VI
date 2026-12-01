@@ -53,8 +53,10 @@ cargo build --locked --release -p victory --target x86_64-pc-windows-gnullvm
 ## Testing without game files
 
 `bash tests/proton-launcher.sh` checks argument quoting, cache paths, XDG
-fallbacks and exit status with a fake UMU. It requires neither Wine nor a GPU,
-and runs in Linux CI.
+fallbacks and exit status with a fake UMU. `bash tests/kc-run-default.sh`
+uses the same approach to check the recorded run's default profile, named
+profile handling and LLVM-MinGW discovery. Both run with Bash, Git and standard
+Linux utilities.
 
 `./tests/proton-smoke.sh` compiles its synthetic title with the LLVM-MinGW
 toolchain and gnullvm Rust target above, even when `VICTORY_EXE` points to
