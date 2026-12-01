@@ -11,17 +11,23 @@ from faultbook import RECORD, book
 
 class FaultBookTest(unittest.TestCase):
     def report(self, blocks_per_frame, extra_faults=()):
+        records = []
+        for frame, blocks in enumerate(blocks_per_frame):
+            began = frame * 1000
+            for block in blocks:
+                records.append((began + 100, block, 0, 0, 1, 1))
+            records.append((began + 1000, frame, 0, 0, 1, 0))
+        for offset, block in extra_faults:
+            at = len(blocks_per_frame) * 1000 + offset
+            records.append((at, block, 0, 0, 1, 1))
+        return self.report_records(records)
+
+    def report_records(self, records):
         with TemporaryDirectory() as temp:
             path = Path(temp) / "capture.bin"
             with path.open("wb") as capture:
-                for frame, blocks in enumerate(blocks_per_frame):
-                    began = frame * 1000
-                    for block in blocks:
-                        capture.write(RECORD.pack(began + 100, block, 0, 0, 1, 1))
-                    capture.write(RECORD.pack(began + 1000, frame, 0, 0, 1, 0))
-                for offset, block in extra_faults:
-                    at = len(blocks_per_frame) * 1000 + offset
-                    capture.write(RECORD.pack(at, block, 0, 0, 1, 1))
+                for record in records:
+                    capture.write(RECORD.pack(*record))
             out = StringIO()
             with redirect_stdout(out):
                 book(path, 1_000_000)
@@ -48,6 +54,17 @@ class FaultBookTest(unittest.TestCase):
     def test_faults_without_frame_markers_still_count(self):
         text = self.report([], extra_faults=[(100, 1)])
         self.assertIn("records per frame: fault 1.0", text)
+
+    def test_fault_intervals_follow_timestamps_across_threads(self):
+        text = self.report_records([
+            (100, 7, 8, 0, 1, 2),     # block 7 made read-only
+            (3000, 7, 8, 0, 1, 2),    # guarded again before the first fault is appended
+            (2200, 7, 0, 0, 2, 1),    # first fault, recorded late
+            (8500, 7, 0, 0, 2, 11),   # next fault, without the guards' lock
+            (10000, 1, 0, 0, 3, 0),  # frame end
+        ])
+        self.assertIn("from a block's taking to its next fault (us): n 2,", text)
+        self.assertIn("max 5500.0, sum 7.60 ms", text)
 
 
 if __name__ == "__main__":
