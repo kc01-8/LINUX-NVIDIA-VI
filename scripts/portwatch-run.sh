@@ -60,7 +60,7 @@ if [[ -n ${WARM:-} ]]; then
   # Every pipeline made ahead on this PC's cores, no window (about 20 minutes the first time, after a switch that
   # changes the cache key again); no watchdog, which waits for frames a warm-up never shows.
   env "${runenv[@]}" VICTORY_SUBCOMMAND=warm "$root/scripts/kc-run.sh" --dry --profile linux-foxhound --mem-max "$MEM_MAX" \
-    --timeout 3600 ${VKD3D:+--vkd3d "$VKD3D"} "$TITLE_EXE" --jobs "${WARM_JOBS:-$(( $(nproc) - 2 ))}" > "$out/warm.txt" 2>&1 || true
+    --timeout 3600 ${VKD3D:+--vkd3d "$VKD3D"} "$TITLE_EXE" --jobs "${WARM_JOBS:-6}" > "$out/warm.txt" 2>&1 || true
 fi
 prev=$(ls -dt "${XDG_DATA_HOME:-$HOME/.local/share}"/victory/runs/*/ 2>/dev/null | head -1 || true)
 env PATH="$wrap:$PATH" "${runenv[@]}" VICTORY_PANEL=1 VICTORY_KEYS=18:Enter \
