@@ -424,9 +424,15 @@ fn child(these: &[usize], mut each: impl FnMut(usize, f64, bool)) -> (usize, Opt
     });
     let Ok(mut process) = spawned else { return (these.len(), None) };
     let Some(out) = process.stdout.take() else { return (these.len(), None) };
+    let handle = {
+        use std::os::windows::io::AsRawHandle;
+        process.as_raw_handle() as usize
+    };
     let process = Mutex::new(process);
     let (heard, over) = (Mutex::new(Instant::now()), AtomicBool::new(false));
     let hung = AtomicBool::new(false);
+    let swollen = std::sync::atomic::AtomicU64::new(0);
+    let cap = child_cap_mb();
     let mut made = 0;
     std::thread::scope(|s| {
         s.spawn(|| {
@@ -434,6 +440,15 @@ fn child(these: &[usize], mut each: impl FnMut(usize, f64, bool)) -> (usize, Opt
                 std::thread::sleep(Duration::from_millis(500));
                 if lock(&heard).elapsed() > LONGEST {
                     hung.store(true, Ordering::Relaxed);
+                    let _ = lock(&process).kill();
+                    return;
+                }
+                // A compile whose memory runs away (seen: 1 GB/s to the run's cap within 30 s, which
+                // kills every process of the run, so the pipeline is never marked and every warm-up
+                // after dies on it again): this process alone ends, and the one it was at is marked.
+                let mb = child_memory_mb(handle);
+                if cap > 0 && mb > cap {
+                    swollen.store(mb, Ordering::Relaxed);
                     let _ = lock(&process).kill();
                     return;
                 }
@@ -457,12 +472,31 @@ fn child(these: &[usize], mut each: impl FnMut(usize, f64, bool)) -> (usize, Opt
     if well {
         return (these.len(), None);
     }
+    let mb = swollen.load(Ordering::Relaxed);
     let why = if hung.load(Ordering::Relaxed) {
         format!("hung for {} s", LONGEST.as_secs())
+    } else if mb > 0 {
+        format!("its memory passed {cap} MB ({mb} MB; VICTORY_WARM_CHILD_MB)")
     } else {
         status.map_or_else(|e| e.to_string(), |s| format!("{s}"))
     };
     (made, Some(why))
+}
+
+/// The most memory a pipeline-making process may hold, in MB (`VICTORY_WARM_CHILD_MB`, 0: no
+/// limit). Measured: most hold well under a gigabyte; one ran away past 17 GB.
+fn child_cap_mb() -> u64 {
+    std::env::var("VICTORY_WARM_CHILD_MB").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(4096)
+}
+
+/// The working set of the process behind `handle`, in MB (0 if it cannot be read).
+fn child_memory_mb(handle: usize) -> u64 {
+    use windows_sys::Win32::System::ProcessStatus::{K32GetProcessMemoryInfo, PROCESS_MEMORY_COUNTERS};
+    let mut c = PROCESS_MEMORY_COUNTERS { cb: size_of::<PROCESS_MEMORY_COUNTERS>() as u32, ..Default::default() };
+    // SAFETY: a handle of a child this process holds open (the `Child` outlives the watcher
+    // thread, which `child` joins before it waits for the child) and a sized structure.
+    let ok = unsafe { K32GetProcessMemoryInfo(handle as _, &raw mut c, c.cb) };
+    if ok == 0 { 0 } else { c.WorkingSetSize as u64 >> 20 }
 }
 
 /// What such a process does.
