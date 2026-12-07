@@ -20,6 +20,18 @@
 
 ---
 
+> [!NOTE]
+> **This fork is no longer developed: use [larp](https://github.com/larpcity/larp) instead (2026-12-07).**
+> larp continues the same project (it was renamed) and runs much faster on the same PC. Measured here on an
+> RTX 3080 Ti under Linux and Proton Experimental, 1440p, DLSS performance: **37–39.5 fps in play** at
+> 4,700–5,000 draws a frame, against 17.8–19.1 fps for this fork's best build. The card was 96–97 % busy
+> (this fork left it underfed, issue #6), 10.2–10.6 GB of process memory, no driver errors over 47 minutes.
+> The run used larp's `linux-test` branch (798cd0369) and its replacement shaders. Before moving, each fix
+> of this fork was checked against larp: larp has rewritten the code most of them changed, or already has
+> the fix or an open pull request for it. The history below stays for reference.
+
+---
+
 <div align="center">
 
 # LINUX-NVIDIA-VI
